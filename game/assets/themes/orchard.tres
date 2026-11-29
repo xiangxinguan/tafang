@@ -1,0 +1,58 @@
+[gd_resource type="Theme" load_steps=5 format=3]
+
+[sub_resource type="StyleBoxFlat" id="Paper"]
+bg_color = Color(0.961, 0.902, 0.784, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 4
+border_color = Color(0.52, 0.36, 0.20, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="PaperHot"]
+bg_color = Color(1, 0.95, 0.81, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 4
+border_color = Color(0.27, 0.52, 0.15, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="PaperMute"]
+bg_color = Color(0.73, 0.69, 0.60, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="Focus"]
+draw_center = false
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.99, 0.91, 0.55, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[resource]
+default_font_size = 20
+Button/colors/font_color = Color(0.24, 0.16, 0.09, 1)
+Button/colors/font_hover_color = Color(0.24, 0.16, 0.09, 1)
+Button/colors/font_pressed_color = Color(0.24, 0.16, 0.09, 1)
+Button/colors/font_focus_color = Color(0.24, 0.16, 0.09, 1)
+Button/colors/font_disabled_color = Color(0.31, 0.29, 0.25, 1)
+Button/styles/normal = SubResource("Paper")
+Button/styles/hover = SubResource("PaperHot")
+Button/styles/pressed = SubResource("PaperHot")
+Button/styles/hover_pressed = SubResource("PaperHot")
+Button/styles/disabled = SubResource("PaperMute")
+Button/styles/focus = SubResource("Focus")

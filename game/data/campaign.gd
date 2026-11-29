@@ -1,0 +1,59 @@
+extends RefCounted
+
+const GRID := 64.0
+const BANANAS := 20
+const ANIMALS := ["mouse", "weasel", "beetle"]
+const TOWERS := ["dart", "coconut", "net"]
+
+const ENEMIES := {
+	"mouse": {"name": "灰尾鼠", "speed": 2.0, "loaded": 1.6, "hp": 3, "carry": 1, "armor": 0},
+	"weasel": {"name": "疾跑鼬", "speed": 3.2, "loaded": 2.8, "hp": 4, "carry": 1, "armor": 0},
+	"beetle": {"name": "硬壳甲虫", "speed": 1.3, "loaded": 1.0, "hp": 10, "carry": 2, "armor": 1},
+}
+
+const MONKEYS := {
+	"dart": {"name": "竹镖猴", "cost": 70, "upgrade": 60, "interval": 0.55, "range": 3.0,
+		"level": 1, "detail": "单发 1 点 · 升级为 2 点"},
+	"coconut": {"name": "椰果猴", "cost": 110, "upgrade": 80, "interval": 1.20, "range": 3.0,
+		"level": 1, "detail": "范围 1 格 · 升级为 1.3 格"},
+	"net": {"name": "藤网猴", "cost": 80, "upgrade": 60, "interval": 1.25, "range": 3.0,
+		"level": 2, "detail": "减速 30% · 升级为 45%"},
+}
+
+const LEVELS := [
+	{
+		"name": "竹林小径", "terrain": "竹林宽弯", "cash": 180, "interval": 1.60, "length": 18,
+		"route": [Vector2(48,135), Vector2(330,135), Vector2(330,360), Vector2(696,360),
+			Vector2(696,260), Vector2(875,260)],
+		"slots": [Vector2(175,204), Vector2(383,209), Vector2(504,294), Vector2(602,425),
+			Vector2(755,313), Vector2(805,190)],
+		"waves": [[4], [5], [6], [7], [8], [9], [10], [11]],
+	},
+	{
+		"name": "竹溪浅滩", "terrain": "浅溪直道", "cash": 180, "interval": 1.40, "length": 18,
+		"route": [Vector2(44,317), Vector2(285,317), Vector2(285,158), Vector2(661,158),
+			Vector2(661,296), Vector2(899,296)],
+		"slots": [Vector2(151,252), Vector2(341,259), Vector2(434,222), Vector2(581,224),
+			Vector2(721,233), Vector2(823,359)],
+		"waves": [[6,0], [6,1], [6,2], [7,2], [7,3], [7,4], [8,4], [8,5]],
+	},
+	{
+		"name": "石门竹坡", "terrain": "石门回折", "cash": 190, "interval": 1.20, "length": 19,
+		"route": [Vector2(44,158), Vector2(285,158), Vector2(285,366), Vector2(686,366),
+			Vector2(686,233), Vector2(919,233)],
+		"slots": [Vector2(165,224), Vector2(343,208), Vector2(349,307), Vector2(507,305),
+			Vector2(609,434), Vector2(754,304), Vector2(836,173)],
+		"waves": [[6,2,0], [6,2,1], [6,3,1], [6,3,2], [6,4,2], [6,4,3], [6,5,3], [6,5,4], [6,6,4]],
+	},
+]
+
+
+static func wave_order(counts: Array) -> Array[String]:
+	var result: Array[String] = []
+	var remaining := counts.duplicate()
+	while remaining.max() > 0:
+		for index in remaining.size():
+			if remaining[index] > 0:
+				result.append(ANIMALS[index])
+				remaining[index] -= 1
+	return result

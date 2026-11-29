@@ -1,0 +1,12 @@
+# Godot generated data and local export credentials
+.godot/
+export_credentials.cfg
+*.keystore
+*.jks
+/build/
+
+# Local service credentials and Office lock files
+.env
+.env.*
+!.env.example
+~$*

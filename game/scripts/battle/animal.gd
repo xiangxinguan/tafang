@@ -1,0 +1,40 @@
+extends RefCounted
+
+const Data := preload("res://data/campaign.gd")
+
+var kind: String
+var stats: Dictionary
+var distance := 0.0
+var health: int
+var returning := false
+var carrying := 0
+var slow := 0.0
+var slow_left := 0.0
+var position: Vector2
+
+
+func _init(type: String, start: Vector2) -> void:
+	kind = type
+	stats = Data.ENEMIES[kind]
+	health = stats.hp
+	position = start
+
+
+func advance(delta: float, curve: Curve2D, length: float) -> void:
+	var speed: float = stats.loaded if carrying > 0 else stats.speed
+	var slowed_time := minf(slow_left, delta)
+	var travel := speed * Data.GRID * (delta - slow * slowed_time)
+	distance = maxf(0.0, distance - travel) if returning else minf(length, distance + travel)
+	position = curve.sample_baked(distance)
+	slow_left = maxf(0.0, slow_left - delta)
+	if slow_left == 0.0:
+		slow = 0.0
+
+
+func apply_slow(amount: float) -> void:
+	slow = maxf(slow, amount)
+	slow_left = 2.0
+
+
+func damage(amount: int) -> void:
+	health = maxi(0, health - maxi(1, amount - int(stats.armor)))
