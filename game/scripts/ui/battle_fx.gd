@@ -28,7 +28,7 @@ func _ready() -> void:
 func _fire(kind: String, from: Vector2, to: Vector2, radius: float, slot: int) -> void:
 	aim[slot] = from.angle_to_point(to)
 	kicks[slot] = clock + 0.16
-	shots.append({"kind": kind, "from": from, "to": to, "radius": radius, "time": clock})
+	shots.append({"kind": kind, "from": from - Vector2(0, 19), "to": to - Vector2(0, 8), "radius": radius, "time": clock})
 
 
 func _process(delta: float) -> void:
@@ -58,8 +58,12 @@ func _draw() -> void:
 	for shot in shots:
 		_draw_shot(shot)
 	for animal: Animal in flashes:
-		if animal.health == 0:
-			Art.animal(self, animal.kind, animal.position, Vector2.RIGHT, true)
+		var t := clampf((float(flashes[animal]) - clock) / 0.12, 0.0, 1.0)
+		var center := animal.position - Vector2(0, 8)
+		for i in 5:
+			var ray := Vector2.from_angle(i * TAU / 5.0 + 0.35)
+			draw_line(center + ray * (13.0 - 5.0 * t), center + ray * (19.0 - 4.0 * t),
+				Color("#ffefb8", t), 2, true)
 	for token in coins:
 		var t := clampf((clock - float(token.time)) / 0.75, 0.0, 1.0)
 		var pos: Vector2 = token.at + Vector2(-16, -22 - 38 * t)

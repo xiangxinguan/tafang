@@ -1,0 +1,192 @@
+extends SceneTree
+
+const Battle := preload("res://scripts/battle/orchard_battle.gd")
+const Campaign := preload("res://data/campaign.gd")
+const Save := preload("res://scripts/save/campaign_save.gd")
+const Main := preload("res://scenes/main.tscn")
+
+class TestSave extends Save:
+	func _write() -> void:
+		pass
+
+var failures := 0
+var checks := 0
+
+
+func _initialize() -> void:
+	call_deferred("run")
+
+
+func check(valid: bool, label: String) -> void:
+	checks += 1
+	if not valid:
+		failures += 1
+		printerr("FAIL ", label)
+
+
+func button(page: Node, title: String) -> Button:
+	for node: Button in page.find_children("*", "Button", true, false):
+		if node.text == title:
+			return node
+	return null
+
+
+func click(point: Vector2) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	motion.global_position = point
+	root.push_input(motion, true)
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		event.position = point
+		event.global_position = point
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+		root.push_input(event, true)
+
+
+func test_input() -> void:
+	var app = Main.instantiate()
+	app.save = TestSave.new()
+	app.save.best = 0
+	app.save.pending.clear()
+	root.add_child(app)
+	await process_frame
+	click(button(app.current, "开始战役").get_global_rect().get_center())
+	var first := button(app.current, "1")
+	check(first != null, "home to campaign via pointer")
+	if first == null:
+		app.free()
+		return
+	click(first.get_global_rect().get_center())
+	var screen = app.current
+	check(screen.get("battle") != null, "campaign to battle via pointer")
+	if screen.get("battle") == null:
+		app.free()
+		return
+	click(screen.dock.cards.dart.get_global_rect().get_center())
+	var at := Vector2(217, 235)
+	click(Vector2(24,88) + Vector2(216,135))
+	check(screen.battle.towers.is_empty() and screen.battle.coins == 180, "road rejects without cost")
+	click(Vector2(24,88) + at)
+	var id: int = screen.battle.tower_at(at)
+	check(id >= 0 and screen.battle.coins == 110, "arbitrary grass click builds once")
+	if id < 0:
+		app.free()
+		return
+	check(screen.battle.towers[id].position.is_equal_approx(at), "tower centers on actual click")
+	click(Vector2(24,88) + at - Vector2(0,31))
+	click(screen.dock.upgrade_button.get_global_rect().get_center())
+	check(screen.battle.towers[id].upgraded and screen.battle.coins == 50, "select visible monkey and upgrade")
+	click(screen.dock.action.get_global_rect().get_center())
+	check(screen.battle.active and app.save.pending.towers[id].upgraded, "first wave and checkpoint")
+	click(screen.dock.action.get_global_rect().get_center())
+	check(screen.battle.speed == 2, "2x during fight")
+	screen.board.cast_layer.sync(0.016)
+	check(screen.board.cast_layer.monkeys.size() == 1 and screen.board.cast_layer.wildlife.size() == 1,
+		"real 3D models for tower and animal")
+	click(screen.pause_button.get_global_rect().get_center())
+	check(screen.battle.paused, "pause from HUD")
+	click(button(screen, "返回选关").get_global_rect().get_center())
+	var resume := button(app.current, "继续  竹林小径 · 第 1 波")
+	check(resume != null, "checkpoint offered on campaign map")
+	if resume:
+		click(resume.get_global_rect().get_center())
+		screen = app.current
+		check(not screen.battle.active and screen.battle.towers[id].position == at
+			and screen.battle.coins == 50, "continue rebuilds purchased tower at original click")
+	app.free()
+
+
+func test_placement_and_save() -> void:
+	var battle := Battle.new()
+	root.add_child(battle)
+	var old_tower := {"kind":"dart","upgraded":true,"cooldown":0.0}
+	battle.setup(2, {"coins":400, "wave":2, "towers":{4:old_tower}})
+	check(battle.towers[4].position == Campaign.LEVELS[1].slots[4], "legacy slot restored")
+	for at in [Vector2(5,5),Vector2(285,230),Vector2(44,317),Vector2(899,296),
+			Vector2(320,427),Vector2(361,60),battle.towers[4].position + Vector2(35,0)]:
+		check(battle.build_tower(at, "dart") == -1, "blocked ground " + str(at))
+	var point := Vector2(499.25,270.75)
+	var id := battle.build_tower(point,"net")
+	check(id == 5 and battle.coins == 320, "new ID after noncontiguous old IDs")
+	if id >= 0:
+		var saved := []
+		battle.checkpoint.connect(func(snapshot: Dictionary) -> void: saved.append(snapshot))
+		battle.start_wave()
+		var config := ConfigFile.new()
+		config.set_value("campaign", "wave_start", saved[0])
+		var reread := ConfigFile.new()
+		reread.parse(config.encode_to_text())
+		var restored := Battle.new()
+		root.add_child(restored)
+		restored.setup(2,reread.get_value("campaign","wave_start"))
+		check(restored.towers[id].position == point and restored.towers[4].upgraded and restored.wave == 2,
+			"both save formats survive serialization")
+		restored.free()
+	battle.free()
+	battle = Battle.new()
+	root.add_child(battle)
+	battle.setup(3,{})
+	check(not battle.space_free(Vector2(865,353)), "stone rejects tower")
+	battle.free()
+
+
+func simulation(level: int, defend: bool, speed: int) -> void:
+	var battle := Battle.new()
+	root.add_child(battle)
+	battle.setup(level, {})
+	var settlements := []
+	battle.settled.connect(func(won: bool) -> void: settlements.append(won))
+	var previous := -1
+	var transitions := 0
+	var frames := 0
+	var checked_pause := false
+	battle.speed = speed
+	while not battle.over and frames < 200000:
+		if battle.wave != previous:
+			previous = battle.wave
+			transitions += 1
+			if defend:
+				for i in [1,2,0,3,4,5]:
+					var at: Vector2 = battle.level.slots[i] + Vector2(2.25,1.75)
+					var id := battle.tower_at(at)
+					if id == -1:
+						id = battle.build_tower(at,"dart")
+					if id >= 0:
+						battle.upgrade(id)
+			if battle.wave == 0:
+				battle.start_wave()
+			elif not checked_pause:
+				battle.pause(true)
+				battle._physics_process(10.0)
+				check(battle.countdown == Battle.BETWEEN_WAVES and not battle.active, "countdown pauses")
+				battle.pause(false)
+				for frame in 179:
+					battle._physics_process(1.0 / 60)
+				check(not battle.active, "full three seconds at either speed")
+				battle._physics_process(1.0 / 60)
+				check(battle.active, "auto wave begins without button")
+				checked_pause = true
+		battle._physics_process(1.0 / 60)
+		frames += 1
+	check(settlements == [defend] and not battle.active and battle.countdown == 0, "single final result")
+	if defend:
+		check(transitions == battle.level.waves.size(), "all waves start exactly once")
+	else:
+		check(battle.escaped == 20, "loss on twenty escaped bananas")
+	print("Level %d, %dx, defend=%s, waves cleared=%d, bananas=%d" % [
+		level,speed,defend,battle.wave,battle.bananas])
+	battle.free()
+
+
+func run() -> void:
+	await test_input()
+	test_placement_and_save()
+	for level in [1,2,3]:
+		simulation(level,true,1)
+		simulation(level,true,2)
+	simulation(1,false,2)
+	print("%d checks, %d failures" % [checks, failures])
+	quit(int(failures > 0))

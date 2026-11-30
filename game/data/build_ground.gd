@@ -1,0 +1,94 @@
+extends RefCounted
+
+const AREA := Rect2(0, 0, 968, 536)
+const CELL := 48
+const ORIGIN := Vector2(4, 4)
+const HALF := Vector2(CELL, CELL) * 0.5
+const FOOTPRINT := CELL * 0.5
+const GROVES := [Vector2(76,67), Vector2(361,63), Vector2(626,70), Vector2(893,75),
+	Vector2(145,462), Vector2(434,468), Vector2(743,472), Vector2(890,458)]
+const STREAM := [Vector2(39,412), Vector2(205,393), Vector2(325,429), Vector2(462,401),
+	Vector2(575,437), Vector2(717,413), Vector2(929,427)]
+const ROCKS := [Vector2(110,73), Vector2(552,90), Vector2(439,397), Vector2(865,353)]
+
+# Only buildable cells appear here. Their values are tower IDs, or -1 for vacant.
+var cells: Dictionary[Vector2, int] = {}
+
+
+func setup(level_id: int, route: Array) -> void:
+	cells.clear()
+	for y in range(4, int(AREA.end.y) - CELL + 1, CELL):
+		for x in range(4, int(AREA.end.x) - CELL + 1, CELL):
+			var point := Vector2(x, y) + HALF
+			if allows(level_id, route, point):
+				cells[point] = -1
+
+
+static func center(point: Vector2) -> Vector2:
+	return ORIGIN + ((point - ORIGIN) / CELL).floor() * CELL + HALF
+
+
+static func square(at: Vector2) -> Rect2:
+	return Rect2(at - HALF, HALF * 2)
+
+
+func vacant(point: Vector2) -> bool:
+	var at := center(point)
+	return cells.has(at) and cells[at] == -1
+
+
+func restore(towers: Dictionary, old_slots: Array) -> Array[int]:
+	# Reserve saved grid positions before relocating older free-placed towers.
+	var displaced: Array[int] = []
+	for id: int in towers:
+		var tower: Dictionary = towers[id]
+		if not tower.has("position"):
+			tower.position = old_slots[id]
+		var at: Vector2 = tower.position
+		if cells.has(at) and cells[at] == -1:
+			cells[at] = id
+		else:
+			displaced.append(id)
+	var overflow: Array[int] = []
+	displaced.sort()
+	for id in displaced:
+		var original: Vector2 = towers[id].position
+		var closest := Vector2.INF
+		var best := INF
+		for at: Vector2 in cells:
+			var distance := original.distance_squared_to(at)
+			if cells[at] == -1 and distance < best:
+				best = distance
+				closest = at
+		if closest == Vector2.INF:
+			overflow.append(id)
+		else:
+			towers[id].position = closest
+			cells[closest] = id
+	return overflow
+
+
+static func near_line(point: Vector2, line: Array, clearance: float) -> bool:
+	for i in range(1, line.size()):
+		var closest := Geometry2D.get_closest_point_to_segment(point, line[i - 1], line[i])
+		if point.distance_squared_to(closest) < clearance * clearance:
+			return true
+	return false
+
+
+static func allows(level_id: int, route: Array, point: Vector2) -> bool:
+	if near_line(point, route, 32.0 + FOOTPRINT):
+		return false
+	for place: Vector2 in [route.front(), route.back()]:
+		if Rect2(place - Vector2(35,39), Vector2(70,78)).grow(FOOTPRINT).has_point(point):
+			return false
+	for grove: Vector2 in GROVES:
+		if ((point - grove) / Vector2(69, 48)).length_squared() < 1.0:
+			return false
+	if level_id == 2 and near_line(point, STREAM, 25.0 + FOOTPRINT):
+		return false
+	if level_id == 3:
+		for rock: Vector2 in ROCKS:
+			if ((point - rock) / Vector2(53,43)).length_squared() < 1.0:
+				return false
+	return true

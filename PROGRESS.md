@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | 阶段一 | 单地图、单塔、单鼠，首页至结算；本地 UI 流程素材 | Windows 点测追回与逃脱；Android 调试包签名通过 |
 | 阶段二 | 三关、三种动物与猴塔、升级、线性解锁、开波快照和战斗动效 | 模拟通关核对 8／8／9 波与 60／76／108 只。Windows 验证胜负、解锁和重启恢复，Android 调试包签名通过 |
+| 本地 3D 试玩版 | 三关使用自由坐标布塔，首波手动、以后自动接波，六种角色采用实时 3D 模型；另有可并存安装的 ARM64 APK | Windows 图形与无界面各通过 58 项检查，包含旧塔位存档、自由坐标存档、暂停、1×／2× 通关和失败结算。安卓 APK 签名通过，真机待测 |
 | Supabase | `supabase/config.jsonc` 和忽略规则 | 环境搭建时本地 REST 网关可访问、数据库查询通过；每日排期迁移、函数和 Godot 联调待做 |
 
 **待补验**　Android 和 iPhone 真机运行、iOS 导出签名、Figma 在线原型。当前只有 Android 导出预设，手持屏幕方向也未显式配置。真机横屏与安全区在 5A 核对。
@@ -24,5 +25,7 @@
 | 5B 课程交付 | 双端签名材料、UI Flow、接口证据和运维报告 | 五项材料对照课件第 8 页，安装、更新、配置撤回和存档升级记录能复查 |
 
 ## 批次交接
+
+2026-11-30｜自由布塔与 3D 试玩｜本地完成｜`game/`、`tests/free_build.gd`、`build/tafang-3d-playtest.apk`｜Godot 4.7.2，Windows OpenGL 和无界面回归均通过；Android ARM64 调试包通过 v2/v3 签名校验｜下一项为安卓真机试玩。[战场实录截图](docs/3D战场试玩.png)
 
 每批只记一条，写清通过项、证据和下一步。格式为「日期｜批次｜完成或待补验｜改动入口｜验证环境与结果｜下一项」。范围有变化时同步更新上表。参考 [Anthropic 的跨会话工程实践](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents)。

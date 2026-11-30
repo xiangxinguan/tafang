@@ -1,7 +1,8 @@
 extends Path2D
 
 signal changed
-signal wave_started(snapshot: Dictionary)
+signal checkpoint(snapshot: Dictionary)
+signal tower_sold(id: int)
 signal fired(kind: String, from: Vector2, to: Vector2, radius: float, slot: int)
 signal struck(animal: Animal)
 signal defeated(at: Vector2, reward: int)
@@ -12,9 +13,16 @@ const Data := preload("res://data/campaign.gd")
 const Animal := preload("res://scripts/battle/animal.gd")
 const Aim := preload("res://scripts/battle/tower_fire.gd")
 
+const Ground := preload("res://data/build_ground.gd")
+const BETWEEN_WAVES := 3.0
+const SELL_FRACTION := 0.70
+
 var level_id := 1
 var level: Dictionary
-var slots: Array
+var ground := Ground.new()
+var countdown := 0.0
+var paused := false
+var _next_id := 0
 var animals: Array[Animal] = []
 var towers: Dictionary = {}
 var bananas := Data.BANANAS
@@ -33,13 +41,18 @@ var _length: float
 func setup(id: int, snapshot: Dictionary) -> void:
 	level_id = id
 	level = Data.LEVELS[id - 1]
-	slots = level.slots
 	coins = snapshot.get("coins", level.cash)
 	bananas = snapshot.get("bananas", Data.BANANAS)
 	escaped = snapshot.get("escaped", 0)
 	recovered = snapshot.get("recovered", 0)
 	wave = snapshot.get("wave", 0)
 	towers = snapshot.get("towers", {}).duplicate(true)
+	ground.setup(id, level.route)
+	for unplaced in ground.restore(towers, level.slots):
+		coins += _investment(unplaced)
+		towers.erase(unplaced)
+	for key: int in towers:
+		_next_id = maxi(_next_id, key + 1)
 	curve = Curve2D.new()
 	for point: Vector2 in level.route:
 		curve.add_point(point)
@@ -49,36 +62,82 @@ func setup(id: int, snapshot: Dictionary) -> void:
 
 func can_build(kind: String) -> bool:
 	var stats: Dictionary = Data.MONKEYS[kind]
-	return not over and level_id >= stats.level and coins >= stats.cost
+	return not paused and not over and level_id >= stats.level and coins >= stats.cost
 
 
-func build_tower(index: int, kind: String) -> void:
-	if towers.has(index) or not can_build(kind):
-		return
-	towers[index] = {"kind": kind, "upgraded": false, "cooldown": 0.0}
+func tower_at(point: Vector2) -> int:
+	return ground.cells.get(Ground.center(point), -1)
+
+
+func space_free(point: Vector2) -> bool:
+	return ground.vacant(point)
+
+
+func build_tower(point: Vector2, kind: String) -> int:
+	if not can_build(kind) or not space_free(point):
+		return -1
+	var id := _next_id
+	_next_id += 1
+	var at := Ground.center(point)
+	towers[id] = {"kind": kind, "upgraded": false, "cooldown": 0.0, "position": at}
+	ground.cells[at] = id
 	coins -= int(Data.MONKEYS[kind].cost)
-	changed.emit()
+	_towers_changed()
+	return id
 
 
 func upgrade(index: int) -> void:
+	if paused or over or not towers.has(index):
+		return
 	var tower: Dictionary = towers[index]
 	var price: int = Data.MONKEYS[tower.kind].upgrade
-	if tower.upgraded or coins < price or over:
+	if tower.upgraded or coins < price:
 		return
 	tower.upgraded = true
 	coins -= price
+	_towers_changed()
+
+
+func _investment(id: int) -> int:
+	var tower: Dictionary = towers[id]
+	var stats: Dictionary = Data.MONKEYS[tower.kind]
+	return int(stats.cost) + (int(stats.upgrade) if tower.upgraded else 0)
+
+
+func sell_price(id: int) -> int:
+	return floori(_investment(id) * SELL_FRACTION)
+
+
+func sell(id: int) -> void:
+	if paused or over or not towers.has(id):
+		return
+	coins += sell_price(id)
+	ground.cells[towers[id].position] = -1
+	towers.erase(id)
+	tower_sold.emit(id)
+	_towers_changed()
+
+
+func _towers_changed() -> void:
+	if not active:
+		_save_wave_start()
 	changed.emit()
 
 
-func start_wave() -> void:
-	if active or over:
-		return
-	for tower: Dictionary in towers.values():
-		tower.cooldown = 0.0
-	wave_started.emit({
+func _save_wave_start() -> void:
+	checkpoint.emit({
 		"level": level_id, "wave": wave, "coins": coins, "bananas": bananas,
 		"escaped": escaped, "recovered": recovered, "towers": towers.duplicate(true),
 	})
+
+
+func start_wave() -> void:
+	if active or over or paused:
+		return
+	countdown = 0.0
+	for tower: Dictionary in towers.values():
+		tower.cooldown = 0.0
+	_save_wave_start()
 	active = true
 	_queue = Data.wave_order(level.waves[wave])
 	_spawn_timer = level.interval
@@ -88,10 +147,21 @@ func start_wave() -> void:
 
 
 func pause(value: bool) -> void:
-	set_physics_process(active and not value)
+	paused = value
+	set_physics_process((active or countdown > 0.0) and not paused)
 
 
 func _physics_process(delta: float) -> void:
+	if paused or over:
+		return
+	if countdown > 0.0:
+		var previous := ceili(countdown)
+		countdown = maxf(0.0, countdown - delta)
+		if countdown <= 0.00001:
+			start_wave()
+		elif ceili(countdown) != previous:
+			changed.emit()
+		return
 	for step in speed:
 		if active:
 			_step(delta)
@@ -127,10 +197,12 @@ func _step(delta: float) -> void:
 		coins += 20
 		wave += 1
 		active = false
-		set_physics_process(false)
-		changed.emit()
 		if wave == level.waves.size():
 			_finish(true)
+		else:
+			countdown = BETWEEN_WAVES
+			_save_wave_start()
+			changed.emit()
 
 
 func _spawn() -> void:
@@ -139,7 +211,7 @@ func _spawn() -> void:
 
 func _fire(index: int, tower: Dictionary) -> void:
 	var info: Dictionary = Data.MONKEYS[tower.kind]
-	var origin: Vector2 = slots[index]
+	var origin: Vector2 = tower.position
 	var target := Aim.pick(animals, origin, float(info.range) * Data.GRID)
 	if target == null:
 		return

@@ -1,7 +1,7 @@
 extends Node2D
 
 const Art := preload("res://scripts/ui/orchard_art.gd")
-const Data := preload("res://data/campaign.gd")
+const Ground := preload("res://data/build_ground.gd")
 
 var level_id: int
 var route: PackedVector2Array
@@ -28,23 +28,21 @@ func _draw() -> void:
 		_stream()
 	if level_id == 3:
 		_rocks()
-	for pos in [Vector2(76, 67), Vector2(361, 63), Vector2(626, 70), Vector2(893, 75),
-			Vector2(145, 462), Vector2(434, 468), Vector2(743, 472), Vector2(890, 458)]:
+	for pos in Ground.GROVES:
 		_grove(pos)
 	_road()
 	_landmarks()
 
 
 func _stream() -> void:
-	var stream := PackedVector2Array([Vector2(39, 412), Vector2(205, 393), Vector2(325, 429),
-		Vector2(462, 401), Vector2(575, 437), Vector2(717, 413), Vector2(929, 427)])
+	var stream := PackedVector2Array(Ground.STREAM)
 	draw_polyline(stream, Color("#72a971"), 78, true)
 	draw_polyline(stream, Color("#58a7b0"), 50, true)
 	draw_polyline(stream, Color("#7accbb"), 29, true)
 
 
 func _rocks() -> void:
-	for at in [Vector2(110, 73), Vector2(552, 90), Vector2(439, 397), Vector2(865, 353)]:
+	for at in Ground.ROCKS:
 		draw_circle(at + Vector2(3, 8), 31, Color("#64745674"), true, -1, true)
 		var stone := PackedVector2Array([at + Vector2(-30, 11), at + Vector2(-16, -14),
 			at + Vector2(3, -24), at + Vector2(26, -12), at + Vector2(35, 14), at + Vector2(10, 21)])

@@ -49,11 +49,8 @@ func _ready() -> void:
 	add_child(map)
 	board.battle = battle
 	map.add_child(board)
-	for index in battle.slots.size():
-		var point: Vector2 = battle.slots[index]
-		var button := Style.button(map, "", Rect2(point - Vector2(27,27), Vector2(54,54)), "clear")
-		button.tooltip_text = "塔位 %d" % (index + 1)
-		button.pressed.connect(_select_slot.bind(index))
+	map.gui_input.connect(_map_input)
+	map.mouse_exited.connect(func() -> void: board.hovering = false)
 	_landmark(map, "林口", battle.level.route[0] + Vector2(-25, -64))
 	_landmark(map, "蕉仓", battle.level.route.back() + Vector2(-26, 38))
 
@@ -62,13 +59,17 @@ func _ready() -> void:
 	add_child(dock)
 	dock.pick.connect(_pick)
 	dock.upgrade_requested.connect(func() -> void: battle.upgrade(slot))
+	dock.sell_requested.connect(func() -> void: battle.sell(slot))
 	dock.preview_requested.connect(func() -> void: preview.visible = not preview.visible)
 	dock.action_requested.connect(_act)
 	preview = Style.box(self, Rect2(24, 638, 968, 58), Style.PAPER, 13, Style.EDGE, 4)
 	Style.label(preview, "下波预告", Vector2(19, 14), 20, Style.INK)
 	preview_text = Style.label(preview, "", Vector2(130, 14), 19, Style.INK)
 	battle.changed.connect(_refresh)
-	battle.wave_started.connect(save.snapshot)
+	battle.tower_sold.connect(func(_id: int) -> void:
+		slot = -1
+		board.select_slot(-1))
+	battle.checkpoint.connect(save.snapshot)
 	battle.settled.connect(_result)
 	board.fx.delivered.connect(_pulse_bananas)
 	_refresh()
@@ -108,20 +109,31 @@ func _pick(kind: String) -> void:
 	chosen = "" if kind == chosen else kind
 	slot = -1
 	board.select_slot(-1)
-	board.building = chosen != "" and battle.can_build(chosen)
 	_refresh()
 
 
-func _select_slot(index: int) -> void:
-	slot = index
-	board.select_slot(index)
-	if battle.towers.has(index):
-		chosen = ""
-	elif chosen != "" and battle.can_build(chosen):
-		battle.build_tower(index, chosen)
-		chosen = ""
-	board.building = chosen != "" and battle.can_build(chosen)
-	_refresh()
+func _map_input(event: InputEvent) -> void:
+	if modal or battle.over:
+		return
+	if event is InputEventMouseMotion:
+		board.hovering = true
+		board.pointer = event.position
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		var point: Vector2 = event.position
+		board.hovering = true
+		board.pointer = point
+		if chosen != "":
+			slot = battle.build_tower(point, chosen)
+			if slot >= 0:
+				chosen = ""
+		else:
+			slot = battle.tower_at(point)
+			if slot < 0:
+				# The model's upper body extends above its ground tile.
+				slot = battle.tower_at(point + Vector2(0, 23))
+		board.select_slot(slot)
+		_refresh()
+		get_viewport().set_input_as_handled()
 
 
 func _act() -> void:
@@ -136,8 +148,11 @@ func _refresh() -> void:
 	banana_hud.text = "%d / %d" % [battle.bananas, Data.BANANAS]
 	coins_hud.text = str(battle.coins)
 	wave_hud.text = "波次 %d/%d" % [mini(battle.wave + 1, battle.level.waves.size()), battle.level.waves.size()]
+	board.building = chosen != ""
+	board.affordable = chosen != "" and battle.can_build(chosen)
 	dock.refresh(chosen, slot)
 	var next := battle.wave + int(battle.active)
+	preview_text.add_theme_font_size_override("font_size", 16 if next == 1 and level_id == 3 else 19)
 	if next >= battle.level.waves.size():
 		preview_text.text = "最后一波"
 		return
@@ -148,7 +163,7 @@ func _refresh() -> void:
 			var stats: Dictionary = Data.ENEMIES[Data.ANIMALS[i]]
 			var part := "%s × %d" % [stats.name, counts[i]]
 			if i > 0 and next == 1:
-				part += "（%.2f 格/秒 · 可偷 %d 串）" % [stats.speed, stats.carry]
+				part += "（%.1f 格/秒 · %d 串）" % [stats.speed, stats.carry]
 			units.append(part)
 	preview_text.text = "第 %d 波   %s" % [next + 1, "   ·   ".join(units)]
 
