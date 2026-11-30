@@ -3,6 +3,7 @@ extends SceneTree
 const Battle := preload("res://scripts/battle/orchard_battle.gd")
 const Campaign := preload("res://data/campaign.gd")
 const Save := preload("res://scripts/save/campaign_save.gd")
+const Ground := preload("res://data/build_ground.gd")
 const Main := preload("res://scenes/main.tscn")
 
 class TestSave extends Save:
@@ -71,11 +72,13 @@ func test_input() -> void:
 	check(screen.battle.towers.is_empty() and screen.battle.coins == 180, "road rejects without cost")
 	click(Vector2(24,88) + at)
 	var id: int = screen.battle.tower_at(at)
-	check(id >= 0 and screen.battle.coins == 110, "arbitrary grass click builds once")
+	var snapped := Ground.center(at)
+	check(id >= 0 and screen.battle.coins == 110, "grass square builds once")
 	if id < 0:
 		app.free()
 		return
-	check(screen.battle.towers[id].position.is_equal_approx(at), "tower centers on actual click")
+	check(screen.battle.towers[id].position.is_equal_approx(snapped), "tower snaps to square center")
+	check(screen.battle.tower_at(at + Vector2(10, 8)) == id, "click inside same square finds tower")
 	click(Vector2(24,88) + at - Vector2(0,31))
 	click(screen.dock.upgrade_button.get_global_rect().get_center())
 	check(screen.battle.towers[id].upgraded and screen.battle.coins == 50, "select visible monkey and upgrade")
@@ -94,8 +97,15 @@ func test_input() -> void:
 	if resume:
 		click(resume.get_global_rect().get_center())
 		screen = app.current
-		check(not screen.battle.active and screen.battle.towers[id].position == at
-			and screen.battle.coins == 50, "continue rebuilds purchased tower at original click")
+		check(not screen.battle.active and screen.battle.towers[id].position == snapped
+			and screen.battle.coins == 50, "continue restores tower on its square")
+		var payout: int = screen.battle.sell_price(id)
+		click(Vector2(24,88) + snapped)
+		click(screen.dock.sell_button.get_global_rect().get_center())
+		check(payout == 91 and not screen.battle.towers.has(id)
+			and screen.battle.coins == 50 + payout, "sell upgraded tower refunds seventy percent")
+		check(screen.battle.space_free(snapped), "sold square becomes buildable")
+		check(not app.save.pending.towers.has(id), "sell updates checkpoint")
 	app.free()
 
 
@@ -104,13 +114,17 @@ func test_placement_and_save() -> void:
 	root.add_child(battle)
 	var old_tower := {"kind":"dart","upgraded":true,"cooldown":0.0}
 	battle.setup(2, {"coins":400, "wave":2, "towers":{4:old_tower}})
-	check(battle.towers[4].position == Campaign.LEVELS[1].slots[4], "legacy slot restored")
-	for at in [Vector2(5,5),Vector2(285,230),Vector2(44,317),Vector2(899,296),
-			Vector2(320,427),Vector2(361,60),battle.towers[4].position + Vector2(35,0)]:
+	var legacy: Vector2 = battle.towers[4].position
+	check(battle.ground.cells.has(legacy) and battle.ground.cells[legacy] == 4
+		and legacy == Ground.center(legacy), "legacy tower relocates onto a square")
+	for at in [Vector2(44,317), Vector2(285,317), Vector2(361,63),
+			legacy + Vector2(10,10)]:
 		check(battle.build_tower(at, "dart") == -1, "blocked ground " + str(at))
 	var point := Vector2(499.25,270.75)
+	var snapped := Ground.center(point)
 	var id := battle.build_tower(point,"net")
-	check(id == 5 and battle.coins == 320, "new ID after noncontiguous old IDs")
+	check(id == 5 and battle.coins == 320 and battle.towers[id].position == snapped,
+		"new ID after noncontiguous old IDs")
 	if id >= 0:
 		var saved := []
 		battle.checkpoint.connect(func(snapshot: Dictionary) -> void: saved.append(snapshot))
@@ -122,9 +136,13 @@ func test_placement_and_save() -> void:
 		var restored := Battle.new()
 		root.add_child(restored)
 		restored.setup(2,reread.get_value("campaign","wave_start"))
-		check(restored.towers[id].position == point and restored.towers[4].upgraded and restored.wave == 2,
+		check(restored.towers[id].position == snapped and restored.towers[4].upgraded and restored.wave == 2,
 			"both save formats survive serialization")
 		restored.free()
+	var payout := battle.sell_price(id)
+	battle.sell(id)
+	check(payout == 56 and battle.coins == 376, "sell refunds seventy percent")
+	check(not battle.towers.has(id) and battle.ground.cells[snapped] == -1, "sell frees the square")
 	battle.free()
 	battle = Battle.new()
 	root.add_child(battle)

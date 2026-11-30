@@ -105,7 +105,7 @@ func _investment(id: int) -> int:
 
 
 func sell_price(id: int) -> int:
-	return floori(_investment(id) * SELL_FRACTION)
+	return roundi(_investment(id) * SELL_FRACTION)
 
 
 func sell(id: int) -> void:
