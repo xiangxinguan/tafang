@@ -36,5 +36,5 @@ func apply_slow(amount: float) -> void:
 	slow_left = 2.0
 
 
-func damage(amount: int) -> void:
-	health = maxi(0, health - maxi(1, amount - int(stats.armor)))
+func damage(amount: int, pierce := false) -> void:
+	health = maxi(0, health - (amount if pierce else maxi(1, amount - int(stats.armor))))

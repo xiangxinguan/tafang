@@ -29,7 +29,8 @@ static func icon(canvas: CanvasItem, key: String, at: Vector2, radius: float) ->
 static func monkey(canvas: CanvasItem, kind: String, at: Vector2, angle := 0.0,
 		kick := 0.0, level_up := false, ink := Color.WHITE) -> void:
 	var accent: Color = {"dart": Color("#438932"), "coconut": Color("#bf662b"),
-		"net": Color("#439476"), "crossbow": Color("#695a4c")}[kind] * ink
+		"net": Color("#439476"), "crossbow": Color("#d79842"), "drum": Color("#8a58bd"),
+		"king": Color("#eb7744")}[kind] * ink
 	canvas.draw_set_transform(at - Vector2.from_angle(angle) * kick, angle)
 	var asset := texture("towers", kind)
 	if asset:
@@ -44,10 +45,14 @@ static func monkey(canvas: CanvasItem, kind: String, at: Vector2, angle := 0.0,
 		canvas.draw_line(Vector2(-12, -15), Vector2(-12, 15), accent, 6, true)
 		for side in [-1, 1]:
 			canvas.draw_circle(Vector2(10, side * 5), 2.7, Color("#32251c") * ink, true, -1, true)
-		if kind == "coconut":
+		if kind in ["coconut", "drum"]:
 			canvas.draw_circle(Vector2(12, 16), 8, accent, true, -1, true)
 		else:
 			canvas.draw_line(Vector2(10, 15), Vector2(29, 15), accent, 6, true)
+		if kind == "crossbow":
+			canvas.draw_line(Vector2(23, 8), Vector2(23, 22), accent, 4, true)
+		if kind == "king":
+			canvas.draw_arc(Vector2(-4, 0), 18, 1.7, 4.6, 18, GOLD, 4, true)
 	canvas.draw_set_transform(Vector2.ZERO)
 	if level_up:
 		canvas.draw_circle(at + Vector2(-18, -17), 6, GOLD, true, -1, true)
@@ -69,7 +74,8 @@ static func animal(canvas: CanvasItem, kind: String, at: Vector2, direction: Vec
 
 
 static func _mammal(canvas: CanvasItem, kind: String, mask: Color, white: bool) -> void:
-	var body := Color("#93552e") if kind == "weasel" else Color("#796962")
+	var body: Color = {"weasel": Color("#93552e"), "raccoon": Color("#5c617c"),
+		"fox": Color("#da7138"), "bear": Color("#39303c")}.get(kind, Color("#796962"))
 	if white:
 		body = Color.WHITE
 	canvas.draw_line(Vector2(-8, 0), Vector2(-27, 7), mask, 4, true)

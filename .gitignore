@@ -10,3 +10,10 @@ export_credentials.cfg
 .env.*
 !.env.example
 ~$*
+
+# Local course materials
+/example/
+/猴子塔防Codex开发提示词手册.docx
+/上机习题.pptx
+/docs/*.docx
+/docs/第一阶段界面流程素材.zip

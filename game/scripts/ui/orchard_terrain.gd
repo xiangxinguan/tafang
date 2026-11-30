@@ -2,6 +2,7 @@ extends Node2D
 
 const Art := preload("res://scripts/ui/orchard_art.gd")
 const Ground := preload("res://data/build_ground.gd")
+const Ravine := preload("res://scripts/ui/ravine_landscape.gd")
 
 var level_id: int
 var route: PackedVector2Array
@@ -12,6 +13,19 @@ func _draw() -> void:
 	if backdrop:
 		draw_texture_rect(backdrop, Rect2(0, 0, 968, 536), false)
 		return
+	if level_id >= 4:
+		Ravine.paint(self, level_id)
+	else:
+		_bamboo_ground()
+	for pos in Ground.GROVES:
+		_grove(pos)
+	_road()
+	if level_id == 4:
+		Ravine.bridge(self)
+	_landmarks()
+
+
+func _bamboo_ground() -> void:
 	var colors := [Color("#94b65a"), Color("#91bc75"), Color("#9eb477")]
 	draw_rect(Rect2(0, 0, 968, 536), Color("#38583f"))
 	draw_rect(Rect2(4, 4, 960, 528), colors[level_id - 1])
@@ -28,10 +42,6 @@ func _draw() -> void:
 		_stream()
 	if level_id == 3:
 		_rocks()
-	for pos in Ground.GROVES:
-		_grove(pos)
-	_road()
-	_landmarks()
 
 
 func _stream() -> void:
@@ -62,10 +72,10 @@ func _grove(at: Vector2) -> void:
 
 
 func _road() -> void:
-	var stone := Color("#777967") if level_id == 3 else Color("#927355")
+	var stone := Color("#777967") if level_id >= 3 else Color("#927355")
 	draw_polyline(route, Color("#536847"), 64, true)
 	draw_polyline(route, stone, 53, true)
-	draw_polyline(route, Color("#e4bf83"), 41, true)
+	draw_polyline(route, Color("#bdb799") if level_id >= 5 else Color("#e4bf83"), 41, true)
 	for i in route.size() - 1:
 		var from := route[i]
 		var to := route[i + 1]

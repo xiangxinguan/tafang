@@ -11,6 +11,11 @@ const Data := preload("res://data/campaign.gd")
 const Save := preload("res://scripts/save/campaign_save.gd")
 const Style := preload("res://scripts/ui/orchard_style.gd")
 const Art := preload("res://scripts/ui/orchard_art.gd")
+const Result := preload("res://scripts/ui/battle_result.gd")
+const BossBar := preload("res://scripts/ui/boss_bar.gd")
+const WavePreview := preload("res://scripts/ui/wave_preview.gd")
+const DailyConfig := preload("res://scripts/services/daily_config.gd")
+const DailyScores := preload("res://scripts/save/daily_scores.gd")
 
 class HudIcon extends Node2D:
 	var kind: String
@@ -21,6 +26,8 @@ class HudIcon extends Node2D:
 var level_id: int
 var snapshot: Dictionary
 var save: Save
+var challenge: Dictionary = {}
+var daily_scores: DailyScores
 var battle := Battle.new()
 var board := Board.new()
 var dock := Dock.new()
@@ -28,17 +35,17 @@ var pause_button: Button
 var banana_hud: Label
 var coins_hud: Label
 var wave_hud: Label
-var preview: Panel
-var preview_text: Label
+var preview := WavePreview.new()
 var modal: Panel
 var chosen := ""
 var slot := -1
 var boss_mount: Control
+var boss_bar: BossBar
 var banana_pulse: Tween
 
 
 func _ready() -> void:
-	battle.setup(level_id, snapshot)
+	battle.setup(level_id, snapshot, DailyConfig.battle_level(challenge))
 	add_child(battle)
 	Style.box(self, Rect2(0, 0, 1280, 720), Color("#577a45"))
 	_create_hud()
@@ -62,14 +69,13 @@ func _ready() -> void:
 	dock.sell_requested.connect(func() -> void: battle.sell(slot))
 	dock.preview_requested.connect(func() -> void: preview.visible = not preview.visible)
 	dock.action_requested.connect(_act)
-	preview = Style.box(self, Rect2(24, 638, 968, 58), Style.PAPER, 13, Style.EDGE, 4)
-	Style.label(preview, "下波预告", Vector2(19, 14), 20, Style.INK)
-	preview_text = Style.label(preview, "", Vector2(130, 14), 19, Style.INK)
+	add_child(preview)
 	battle.changed.connect(_refresh)
 	battle.tower_sold.connect(func(_id: int) -> void:
 		slot = -1
 		board.select_slot(-1))
-	battle.checkpoint.connect(save.snapshot)
+	if challenge.is_empty():
+		battle.checkpoint.connect(save.snapshot)
 	battle.settled.connect(_result)
 	board.fx.delivered.connect(_pulse_bananas)
 	_refresh()
@@ -79,10 +85,14 @@ func _create_hud() -> void:
 	banana_hud = _value(Vector2(55, 32), "banana")
 	coins_hud = _value(Vector2(252, 32), "coin")
 	boss_mount = Control.new()
-	boss_mount.position = Vector2(460, 22)
+	boss_mount.position = Vector2(425, 22)
 	boss_mount.size = Vector2(360, 51)
 	boss_mount.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(boss_mount)
+	if level_id == Data.LEVELS.size() or DailyConfig.uses_boss(challenge):
+		boss_bar = BossBar.new()
+		boss_bar.battle = battle
+		boss_mount.add_child(boss_bar)
 	wave_hud = _value(Vector2(783, 31))
 	pause_button = Style.button(self, "Ⅱ", Rect2(931, 22, 59, 53), "blue")
 	pause_button.tooltip_text = "暂停"
@@ -150,22 +160,9 @@ func _refresh() -> void:
 	wave_hud.text = "波次 %d/%d" % [mini(battle.wave + 1, battle.level.waves.size()), battle.level.waves.size()]
 	board.building = chosen != ""
 	board.affordable = chosen != "" and battle.can_build(chosen)
+	board.build_kind = chosen
 	dock.refresh(chosen, slot)
-	var next := battle.wave + int(battle.active)
-	preview_text.add_theme_font_size_override("font_size", 16 if next == 1 and level_id == 3 else 19)
-	if next >= battle.level.waves.size():
-		preview_text.text = "最后一波"
-		return
-	var units: Array[String] = []
-	var counts: Array = battle.level.waves[next]
-	for i in counts.size():
-		if counts[i] > 0:
-			var stats: Dictionary = Data.ENEMIES[Data.ANIMALS[i]]
-			var part := "%s × %d" % [stats.name, counts[i]]
-			if i > 0 and next == 1:
-				part += "（%.1f 格/秒 · %d 串）" % [stats.speed, stats.carry]
-			units.append(part)
-	preview_text.text = "第 %d 波   %s" % [next + 1, "   ·   ".join(units)]
+	preview.refresh(battle)
 
 
 func _pulse_bananas() -> void:
@@ -182,12 +179,15 @@ func _pause() -> void:
 		return
 	battle.pause(true)
 	board.pause(true)
+	if boss_bar:
+		boss_bar.pause(true)
 	if banana_pulse and banana_pulse.is_running():
 		banana_pulse.pause()
 	modal = Style.popup(self, Vector2(446, 320))
 	Style.label(modal, "战斗暂停", Vector2(39, 31), 42)
 	Style.button(modal, "继续战斗", Rect2(38, 124, 370, 61), "green").pressed.connect(_resume)
-	Style.button(modal, "返回选关", Rect2(38, 208, 370, 61)).pressed.connect(func() -> void: quit_requested.emit())
+	var leave := "返回选关" if challenge.is_empty() else "返回每日守园"
+	Style.button(modal, leave, Rect2(38, 208, 370, 61)).pressed.connect(func() -> void: quit_requested.emit())
 
 
 func _resume() -> void:
@@ -197,6 +197,8 @@ func _resume() -> void:
 	modal = null
 	battle.pause(false)
 	board.pause(false)
+	if boss_bar:
+		boss_bar.pause(false)
 	if banana_pulse and banana_pulse.is_valid():
 		banana_pulse.play()
 
@@ -218,29 +220,18 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _result(won: bool) -> void:
-	var first := save.finish(level_id, won)
+	var first := false
+	var daily_best := -1
+	if challenge.is_empty():
+		first = save.finish(level_id, won, battle.bananas)
+	elif won:
+		daily_best = daily_scores.record(challenge.date, challenge.config_version, battle.bananas)
+	else:
+		daily_best = daily_scores.best(challenge.date, challenge.config_version)
 	pause_button.disabled = true
 	await get_tree().create_timer(0.62).timeout
-	modal = Style.popup(self, Vector2(650, 460))
-	Style.label(modal, "守园成功" if won else "蕉仓失守", Vector2(40, 28), 49)
-	Style.label(modal, "剩余 %d 串    追回 %d 串    椰壳币 %d" %
-		[battle.bananas, battle.recovered, battle.coins], Vector2(42, 109), 23)
-	if first:
-		Style.box(modal, Rect2(40, 167, 570, 130), Style.PAPER, 13, Style.EDGE)
-		var unlocked := ["", "竹溪浅滩", "石门竹坡", "溪谷栈桥"][level_id] as String
-		Style.label(modal, "新关卡 · " + unlocked, Vector2(58, 183), 26, Style.INK)
-		var new_tower := ["", "藤网猴", "", "穿甲弩猴"][level_id] as String
-		if new_tower != "":
-			var note := "（随第 4 关开放）" if level_id == 3 else ""
-			Style.label(modal, "新猴塔 · " + new_tower + note, Vector2(58, 229), 22, Style.INK)
-			var portrait := Dock.Portrait.new()
-			portrait.kind = "net" if level_id == 1 else "crossbow"
-			portrait.position = Vector2(544, 232)
-			modal.add_child(portrait)
-	var retry := Style.button(modal, "再玩一次", Rect2(40, 346, 175, 61))
-	retry.pressed.connect(func() -> void: replay_requested.emit())
-	var leave := Style.button(modal, "返回选关", Rect2(232, 346, 175, 61))
-	leave.pressed.connect(func() -> void: quit_requested.emit())
-	if won and level_id < Data.LEVELS.size():
-		var next := Style.button(modal, "下一关", Rect2(424, 346, 185, 61), "green")
-		next.pressed.connect(func() -> void: next_requested.emit())
+	modal = Result.show_in(self, battle, won, first, save, daily_best)
+	modal.get_node("Replay").pressed.connect(func() -> void: replay_requested.emit())
+	modal.get_node("Leave").pressed.connect(func() -> void: quit_requested.emit())
+	if modal.has_node("Next"):
+		modal.get_node("Next").pressed.connect(func() -> void: next_requested.emit())

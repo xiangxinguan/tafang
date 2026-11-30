@@ -19,6 +19,7 @@ var building := false:
 			building = value
 			tiles.queue_redraw()
 var affordable := true
+var build_kind := ""
 var hovering := false
 var pointer := Vector2.ZERO
 var selected := -1
@@ -43,6 +44,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	position = fx.shake()
 	cast_layer.sync(delta)
 	queue_redraw()
 	indicators.queue_redraw()
@@ -74,7 +76,7 @@ func _draw() -> void:
 	for tower: Dictionary in battle.towers.values():
 		_shadow(tower.position, 19.0)
 	for animal in battle.animals:
-		_shadow(animal.position, 15.0)
+		_shadow(animal.position, 27.0 if animal.kind == "bear" else 15.0)
 	if building and hovering:
 		var at := Ground.center(pointer)
 		var valid := affordable and battle.space_free(pointer)
@@ -83,13 +85,13 @@ func _draw() -> void:
 		draw_rect(rect, Color(tint, 0.30))
 		draw_rect(rect, tint, false, 3, true)
 		if valid:
-			_range(at)
+			_range(at, build_kind)
 		else:
 			draw_line(at - Vector2(7,7), at + Vector2(7,7), tint, 3, true)
 			draw_line(at - Vector2(7,-7), at + Vector2(7,-7), tint, 3, true)
 	elif battle.towers.has(selected):
 		var at: Vector2 = battle.towers[selected].position
-		_range(at)
+		_range(at, battle.towers[selected].kind)
 		draw_rect(Ground.square(at).grow(-2), Color("#fff2ac"), false, 2.5, true)
 
 
@@ -100,9 +102,10 @@ func _shadow(at: Vector2, radius: float) -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
-func _range(at: Vector2) -> void:
-	draw_circle(at, 3.0 * Data.GRID, Color("#f8fff419"), true, -1, true)
-	draw_arc(at, 3.0 * Data.GRID, 0, TAU, 96, Color("#f6ffcebe"), 1.7, true)
+func _range(at: Vector2, kind: String) -> void:
+	var reach := float(Data.MONKEYS[kind].range) * Data.GRID
+	draw_circle(at, reach, Color("#f8fff419"), true, -1, true)
+	draw_arc(at, reach, 0, TAU, 96, Color("#f6ffcebe"), 1.7, true)
 
 
 func _draw_indicators() -> void:
@@ -111,7 +114,11 @@ func _draw_indicators() -> void:
 		if animal.slow_left > 0:
 			indicators.draw_arc(pos, 19, 0, TAU, 30, Color("#aff18d"), 2, true)
 		if animal.carrying > 0:
-			Art.icon(indicators, "banana", pos + Vector2(0, -37 + sin(fx.clock * 8.0) * 2), 11.0)
+			var large := animal.kind == "bear"
+			for i in animal.carrying:
+				var shift := (i - (animal.carrying - 1) * .5) * (13.0 if large else 10.0)
+				Art.icon(indicators, "banana", pos + Vector2(shift, (-62 if large else -37) - i * 4
+					+ sin(fx.clock * 8.0 + i) * 3), 14.0 if large else 11.0)
 		var health := float(animal.health) / float(animal.stats.hp)
 		indicators.draw_rect(Rect2(pos + Vector2(-13, 12), Vector2(26, 4)), Color("#473928"))
 		indicators.draw_rect(Rect2(pos + Vector2(-12, 13), Vector2(24 * health, 2)), Color("#ffe69a"))

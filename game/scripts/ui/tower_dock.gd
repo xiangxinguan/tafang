@@ -22,12 +22,12 @@ class Portrait extends Node2D:
 			draw_circle(Vector2(-9, 14), 9, shade, true, -1, true)
 			draw_circle(Vector2(-3, 0), 20, shade, true, -1, true)
 			draw_circle(Vector2(8, 0), 13, shade, true, -1, true)
-		elif kind == "crossbow":
-			Art.monkey(self, kind, Vector2.ZERO)
 		else:
 			var image := Art.texture("towers", kind)
 			if image:
-				draw_texture_rect(image, Rect2(-38, -38, 76, 76), false)
+				draw_texture_rect(image, Rect2(-29, -29, 58, 58), false)
+			else:
+				Art.monkey(self, kind, Vector2.ZERO)
 
 var battle: Battle
 var cards: Dictionary = {}
@@ -54,9 +54,9 @@ func _ready() -> void:
 	sell_button.add_theme_font_size_override("font_size", 17)
 	sell_button.tooltip_text = "返还建造和升级花费的 70%"
 	sell_button.pressed.connect(func() -> void: sell_requested.emit())
-	for index in 4:
+	for index in Data.TOWERS.size():
 		_add_card(index)
-	tally = Style.label(self, "", Vector2(20, 469), 18)
+	tally = Style.label(self, "", Vector2(20, 525), 18)
 	var info := Style.button(self, "预告", Rect2(13, 585, 70, 64), "blue")
 	info.pressed.connect(func() -> void: preview_requested.emit())
 	action = Style.button(self, "开始守园", Rect2(91, 585, 142, 64), "green")
@@ -64,18 +64,17 @@ func _ready() -> void:
 
 
 func _add_card(index: int) -> void:
-	var kind: String = Data.TOWERS[index] if index < Data.TOWERS.size() else "crossbow"
-	var pos := Vector2(12 + (index % 2) * 113, 181 + floori(index / 2.0) * 131)
-	var card := Style.button(self, "", Rect2(pos, Vector2(109, 122)))
+	var kind: String = Data.TOWERS[index]
+	var pos := Vector2(12 + (index % 2) * 113, 179 + floori(index / 2.0) * 111)
+	var card := Style.button(self, "", Rect2(pos, Vector2(109, 104)))
 	card.pressed.connect(func() -> void: pick.emit(kind))
 	var portrait := Portrait.new()
-	portrait.position = Vector2(53, 36)
+	portrait.position = Vector2(53, 30)
 	portrait.kind = kind
-	portrait.locked = kind == "crossbow" or battle.level_id < Data.MONKEYS[kind].level
+	portrait.locked = battle.level_id < Data.MONKEYS[kind].level
 	card.add_child(portrait)
-	var name: String = "穿甲弩猴" if kind == "crossbow" else Data.MONKEYS[kind].name
-	_center_label(card, name, 66, 17)
-	prices[kind] = _center_label(card, "", 91, 15)
+	_center_label(card, Data.MONKEYS[kind].name, 55, 17)
+	prices[kind] = _center_label(card, "", 77, 15)
 	cards[kind] = card
 
 
@@ -90,11 +89,16 @@ func refresh(kind: String, index: int) -> void:
 	for key: String in cards:
 		var card: Button = cards[key]
 		var label: Label = prices[key]
-		var locked: bool = key == "crossbow" or battle.level_id < Data.MONKEYS[key].level
-		card.disabled = locked or battle.over
+		var unlock: int = Data.MONKEYS[key].level
+		var locked := battle.level_id < unlock
+		var capped := key == "king" and battle.king_built
+		card.disabled = locked or capped or battle.over
 		card.self_modulate = Color("#c6ef82") if key == kind else Color.WHITE
 		if locked:
-			label.text = "通关第 3 关" if key == "crossbow" else "通关第 1 关"
+			label.text = "第 %d 关开放" % unlock
+		elif capped:
+			label.text = "已达上限"
+			label.add_theme_color_override("font_color", Style.INK)
 		else:
 			var cost: int = Data.MONKEYS[key].cost
 			label.text = "%d 币" % cost

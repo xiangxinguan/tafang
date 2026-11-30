@@ -5,6 +5,7 @@ signal delivered
 const Art := preload("res://scripts/ui/orchard_art.gd")
 const Battle := preload("res://scripts/battle/orchard_battle.gd")
 const Animal := preload("res://scripts/battle/animal.gd")
+const Ravine := preload("res://scripts/ui/ravine_fx.gd")
 
 var battle: Battle
 var shots: Array[Dictionary] = []
@@ -14,11 +15,18 @@ var flashes: Dictionary = {}
 var aim: Dictionary = {}
 var kicks: Dictionary = {}
 var clock := 0.0
+var tremor_point: Vector2
+var tremor_end := 0.0
 
 
 func _ready() -> void:
 	battle.fired.connect(_fire)
-	battle.struck.connect(func(animal: Animal) -> void: flashes[animal] = clock + 0.12)
+	battle.chained.connect(func(points: PackedVector2Array) -> void:
+		var lifted := points.duplicate()
+		for i in lifted.size():
+			lifted[i] -= Vector2(0, 17 if i == 0 else 9)
+		shots.append({"kind": "lightning", "points": lifted, "time": clock}))
+	battle.struck.connect(_strike)
 	battle.defeated.connect(func(at: Vector2, reward: int) -> void:
 		coins.append({"at": at, "label": "+%d" % reward, "time": clock}))
 	battle.bananas_returned.connect(func(at: Vector2, to: Vector2, amount: int) -> void:
@@ -28,7 +36,21 @@ func _ready() -> void:
 func _fire(kind: String, from: Vector2, to: Vector2, radius: float, slot: int) -> void:
 	aim[slot] = from.angle_to_point(to)
 	kicks[slot] = clock + 0.16
-	shots.append({"kind": kind, "from": from - Vector2(0, 19), "to": to - Vector2(0, 8), "radius": radius, "time": clock})
+	if kind != "drum":
+		shots.append({"kind": kind, "from": from - Vector2(0, 19), "to": to - Vector2(0, 8),
+			"radius": radius, "time": clock})
+
+
+func _strike(animal: Animal) -> void:
+	flashes[animal] = clock + .12
+	if animal.kind == "bear":
+		tremor_point = animal.position
+		tremor_end = clock + .24
+
+
+func shake() -> Vector2:
+	var strength := maxf(0.0, tremor_end - clock) * 17.0
+	return Vector2(sin(clock * 148.0), cos(clock * 112.0) * .62) * strength
 
 
 func _process(delta: float) -> void:
@@ -55,6 +77,9 @@ func kick(slot: int) -> float:
 
 
 func _draw() -> void:
+	if clock < tremor_end:
+		var t := 1.0 - (tremor_end - clock) / .24
+		draw_arc(tremor_point, lerpf(15, 55, t), 0, TAU, 32, Color("#ffe9ac", (1 - t) * .72), 3, true)
 	for shot in shots:
 		_draw_shot(shot)
 	for animal: Animal in flashes:
@@ -79,9 +104,16 @@ func _draw() -> void:
 
 func _draw_shot(shot: Dictionary) -> void:
 	var age := clock - float(shot.time)
+	if shot.kind == "lightning":
+		Ravine.lightning(self, shot.points, age)
+		return
 	var from: Vector2 = shot.from
 	var to: Vector2 = shot.to
-	if shot.kind == "coconut":
+	if shot.kind == "crossbow":
+		Ravine.bolt(self, from, to, age)
+	elif shot.kind == "king":
+		Ravine.sweep(self, from + Vector2(0, 19), to, shot.radius, age)
+	elif shot.kind == "coconut":
 		if age <= 0.19:
 			var t := age / 0.19
 			var at := from.lerp(to, t) - Vector2(0, 4.0 * t * (1.0 - t) * 58.0)

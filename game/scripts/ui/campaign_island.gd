@@ -1,6 +1,9 @@
 extends Node2D
 
-const POSITIONS := [Vector2(233, 298), Vector2(587, 236), Vector2(968, 296)]
+const POSITIONS := [
+	Vector2(218, 193), Vector2(524, 162), Vector2(866, 206),
+	Vector2(1021, 326), Vector2(652, 325), Vector2(317, 343),
+]
 
 
 func _draw() -> void:
@@ -23,6 +26,7 @@ func _draw() -> void:
 	var rim := island.duplicate()
 	rim.append(rim[0])
 	draw_polyline(rim, Color("#dfca85"), 6, true)
+	_ravine()
 	for at in [Vector2(196, 184), Vector2(357, 211), Vector2(474, 277), Vector2(719, 196),
 			Vector2(889, 185), Vector2(1064, 255), Vector2(1123, 308), Vector2(319, 365),
 			Vector2(798, 312), Vector2(640, 342), Vector2(120, 260)]:
@@ -30,13 +34,28 @@ func _draw() -> void:
 	for i in POSITIONS.size() - 1:
 		var a: Vector2 = POSITIONS[i]
 		var b: Vector2 = POSITIONS[i + 1]
-		for dot in range(2, 19):
-			var t := float(dot) / 20
-			var at := a.lerp(b, t) + Vector2(0, sin(t * PI) * (72 if i == 0 else -45))
-			draw_circle(at, 4.5, Color("#f9e4a9"), true, -1, true)
+		var dashes := int(a.distance_to(b) / 17.0)
+		for dot in range(2, dashes - 1):
+			var t := float(dot) / dashes
+			var bend := 27.0 if i % 2 == 0 else -24.0
+			var at := a.lerp(b, t) + Vector2(0, sin(t * PI) * bend)
+			var edge := at + a.direction_to(b) * 8
+			draw_line(at + Vector2(0, 3), edge + Vector2(0, 3), Color("#4e6455"), 5, true)
+			draw_line(at, edge, Color("#fffbec"), 4, true)
 	for at: Vector2 in POSITIONS:
-		draw_circle(at + Vector2(0, 5), 36, Color("#6b8350"), true, -1, true)
-		draw_circle(at, 33, Color("#e6cc86"), true, -1, true)
+		draw_circle(at + Vector2(0, 7), 37, Color("#526652"), true, -1, true)
+		draw_circle(at, 36, Color("#a5a594"), true, -1, true)
+		draw_arc(at, 34, PI, TAU, 24, Color("#e3d9ae"), 4, true)
+
+
+func _ravine() -> void:
+	var water := PackedVector2Array([Vector2(1144, 233), Vector2(999, 213), Vector2(941, 277),
+		Vector2(804, 282), Vector2(750, 348), Vector2(652, 367), Vector2(560, 347)])
+	draw_polyline(water, Color("#5d774a"), 34, true)
+	draw_polyline(water, Color("#73babe"), 23, true)
+	draw_polyline(water, Color("#9ed3c1"), 7, true)
+	draw_circle(water[0], 11, Color("#73babe"), true, -1, true)
+	draw_circle(water[-1], 13, Color("#73babe"), true, -1, true)
 
 
 func _grove(at: Vector2) -> void:

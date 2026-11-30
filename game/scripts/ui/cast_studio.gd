@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Ravine := preload("res://scripts/ui/ravine_cast.gd")
+
 const MODELS := {
 	"dart": preload("res://assets/models/dart.glb"), "coconut": preload("res://assets/models/coconut.glb"),
 	"net": preload("res://assets/models/net.glb"), "mouse": preload("res://assets/models/mouse.glb"),
@@ -11,6 +13,8 @@ static var clay: ShaderMaterial
 
 
 static func figure(kind: String) -> Node3D:
+	if not MODELS.has(kind):
+		return Ravine.figure(kind)
 	if not clay:
 		clay = ShaderMaterial.new()
 		clay.shader = preload("res://assets/models/clay.gdshader")

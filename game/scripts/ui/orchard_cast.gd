@@ -11,6 +11,7 @@ class Figure:
 	var root: Node3D
 	var feet: Array[Node3D] = []
 	var tail: Node3D
+	var cargo: Node3D
 
 	func _init(stage: SubViewport, kind: String) -> void:
 		root = Studio.figure(kind)
@@ -18,6 +19,7 @@ class Figure:
 		for n in root.find_children("Foot*", "Node3D", true, false):
 			feet.append(n)
 		tail = root.find_child("Tail", true, false)
+		cargo = root.find_child("Cargo", true, false)
 
 	func walk(phase: float) -> void:
 		for i in feet.size():
@@ -84,6 +86,9 @@ func sync(delta: float) -> void:
 		var phase := animal.distance * 0.13
 		figure.root.position = ground(animal.position) + Vector3.UP * absf(sin(phase)) * 0.075
 		figure.root.scale = Vector3.ONE * (1.13 if animal.kind == "beetle" else 1.04)
+		if figure.cargo:
+			figure.root.scale = Vector3.ONE * 1.38
+			figure.cargo.visible = animal.carrying > 0
 		figure.walk(phase)
 	for animal in wildlife.keys():
 		if not battle.animals.has(animal):

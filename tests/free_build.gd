@@ -61,6 +61,12 @@ func test_input() -> void:
 		app.free()
 		return
 	click(first.get_global_rect().get_center())
+	var enter := button(app.current, "进入战斗")
+	check(enter != null and not enter.disabled, "first stage preview offers play")
+	if enter == null:
+		app.free()
+		return
+	click(enter.get_global_rect().get_center())
 	var screen = app.current
 	check(screen.get("battle") != null, "campaign to battle via pointer")
 	if screen.get("battle") == null:

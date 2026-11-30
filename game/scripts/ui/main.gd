@@ -5,8 +5,13 @@ const BattleScreen := preload("res://scripts/ui/battle_screen.gd")
 const Data := preload("res://data/campaign.gd")
 const Save := preload("res://scripts/save/campaign_save.gd")
 const Island := preload("res://scripts/ui/campaign_island.gd")
+const Preview := preload("res://scripts/ui/campaign_preview.gd")
+const DailyPage := preload("res://scripts/ui/daily_page.gd")
+const DailyConfig := preload("res://scripts/services/daily_config.gd")
+const DailyScores := preload("res://scripts/save/daily_scores.gd")
 
 var save := Save.new()
+var daily_scores := DailyScores.new()
 var current: Control
 
 
@@ -47,13 +52,38 @@ func _home() -> void:
 	Style.label(page, "猴子塔防", Vector2(108, 183), 77)
 	Style.label(page, "布下猴塔，追回被偷走的香蕉。", Vector2(114, 309), 29)
 	Style.button(page, "开始战役", Rect2(111, 421, 302, 70), "green").pressed.connect(_level_select)
+	DailyPage.entry_on(page, Rect2(429, 421, 222, 70)).pressed.connect(_daily)
+
+
+func _daily() -> void:
+	var page := DailyPage.new()
+	page.unlocked_through = save.best + 1
+	page.scores = daily_scores
+	page.return_requested.connect(_home)
+	page.campaign_requested.connect(_level_select)
+	page.play_requested.connect(_start_daily)
+	_show(page)
+
+
+func _start_daily(schedule: Dictionary) -> void:
+	if schedule.date != DailyConfig.today():
+		_daily()
+		return
+	var screen := BattleScreen.new()
+	screen.level_id = schedule.level_id
+	screen.snapshot = {}
+	screen.challenge = schedule
+	screen.daily_scores = daily_scores
+	screen.quit_requested.connect(_daily)
+	screen.replay_requested.connect(_start_daily.bind(schedule))
+	_show(screen)
 
 
 func _level_select() -> void:
 	var page := Control.new()
 	_show(page)
 	_background(page, 112)
-	Style.label(page, "竹林战役", Vector2(61, 34), 51)
+	Style.label(page, "竹林溪谷战役", Vector2(61, 34), 51)
 	Style.button(page, "返回首页", Rect2(1038, 43, 176, 55)).pressed.connect(_home)
 	for i in Data.LEVELS.size():
 		_level_card(page, i)
@@ -62,32 +92,23 @@ func _level_select() -> void:
 		var summary := "继续  %s · 第 %d 波" % [Data.LEVELS[id - 1].name, int(save.pending.wave) + 1]
 		Style.button(page, summary, Rect2(64, 636, 361, 59), "green") \
 			.pressed.connect(func() -> void: _start(id, save.pending))
-	if save.best >= 3:
-		Style.label(page, "已解锁第 4 关 · 溪谷栈桥（后续开放）", Vector2(720, 648), 21)
+	if save.complete:
+		Style.label(page, "战役已通关  ·  末关最佳 %d 串" % save.final_best, Vector2(835, 653), 21)
 
 
 func _level_card(page: Control, index: int) -> void:
 	var info: Dictionary = Data.LEVELS[index]
 	var unlocked := index <= save.best
 	var at: Vector2 = Island.POSITIONS[index] + Vector2(0, 112)
-	var pin := Style.button(page, str(index + 1), Rect2(at - Vector2(27, 27), Vector2(54, 54)), "green")
-	pin.disabled = not unlocked
-	pin.pressed.connect(_start.bind(index + 1, {}))
-	var area := Rect2(at + Vector2(-123, 43), Vector2(246, 101))
-	var card := Style.button(page, "", area)
-	card.disabled = not unlocked
-	card.pressed.connect(_start.bind(index + 1, {}))
-	var heading := Style.label(card, info.name, Vector2(0, 11), 26, Style.INK)
-	heading.size.x = 246
-	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var subtitle := "%s · %d 波" % [info.terrain, info.waves.size()]
-	if index < save.best:
-		subtitle = "已通关 · %d 波" % info.waves.size()
-	elif not unlocked:
-		subtitle = "通关第 %d 关后解锁" % index
-	var detail := Style.label(card, subtitle, Vector2(0, 53), 18, Style.INK)
-	detail.size.x = 246
-	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var pin := Style.button(page, str(index + 1), Rect2(at - Vector2(27, 27), Vector2(54, 54)),
+		"green" if unlocked else "")
+	pin.pressed.connect(func() -> void:
+		Preview.show_in(page, index + 1, unlocked, _start.bind(index + 1, {})))
+	var label := Style.label(page, info.name + ("  ·  已通关" if index < save.best else ""),
+		at + Vector2(-112, 34), 21)
+	label.size.x = 224
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Style.outline(label)
 
 
 func _start(id: int, snapshot: Dictionary) -> void:

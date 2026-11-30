@@ -2,13 +2,17 @@ extends RefCounted
 
 const GRID := 64.0
 const BANANAS := 20
-const ANIMALS := ["mouse", "weasel", "beetle"]
-const TOWERS := ["dart", "coconut", "net"]
+const LateLevels := preload("res://data/ravine_levels.gd")
+const ANIMALS := ["mouse", "weasel", "beetle", "raccoon", "fox", "bear"]
+const TOWERS := ["dart", "coconut", "net", "crossbow", "drum", "king"]
 
 const ENEMIES := {
 	"mouse": {"name": "灰尾鼠", "speed": 2.0, "loaded": 1.6, "hp": 3, "carry": 1, "armor": 0},
 	"weasel": {"name": "疾跑鼬", "speed": 3.2, "loaded": 2.8, "hp": 4, "carry": 1, "armor": 0},
 	"beetle": {"name": "硬壳甲虫", "speed": 1.3, "loaded": 1.0, "hp": 10, "carry": 2, "armor": 1},
+	"raccoon": {"name": "背篓浣熊", "speed": 1.7, "loaded": 1.2, "hp": 12, "carry": 3, "armor": 0},
+	"fox": {"name": "赤尾狐", "speed": 2.7, "loaded": 2.4, "hp": 9, "carry": 2, "armor": 0},
+	"bear": {"name": "黑熊首领", "speed": 1.10, "loaded": 0.80, "hp": 60, "carry": 5, "armor": 2},
 }
 
 const MONKEYS := {
@@ -18,6 +22,12 @@ const MONKEYS := {
 		"level": 1, "detail": "范围 1 格 · 升级为 1.3 格"},
 	"net": {"name": "藤网猴", "cost": 80, "upgrade": 60, "interval": 1.25, "range": 3.0,
 		"level": 2, "detail": "减速 30% · 升级为 45%"},
+	"crossbow": {"name": "穿甲弩猴", "cost": 150, "upgrade": 95, "interval": 1.00, "range": 4.0,
+		"level": 4, "detail": "无视护甲 · 伤害 4 → 6"},
+	"drum": {"name": "雷鼓猴", "cost": 180, "upgrade": 110, "interval": 1.40, "range": 3.0,
+		"level": 5, "detail": "跃距 1.8 格 · 连锁 3 → 4"},
+	"king": {"name": "金箍猴王", "cost": 220, "upgrade": 140, "interval": 1.50, "range": 2.4,
+		"level": 6, "detail": "全范围 6 → 9 点 · 限建 1 座"},
 }
 
 const LEVELS := [
@@ -45,15 +55,24 @@ const LEVELS := [
 			Vector2(609,434), Vector2(754,304), Vector2(836,173)],
 		"waves": [[6,2,0], [6,2,1], [6,3,1], [6,3,2], [6,4,2], [6,4,3], [6,5,3], [6,5,4], [6,6,4]],
 	},
+	LateLevels.BRIDGE, LateLevels.MIST, LateLevels.MOON,
 ]
 
 
 static func wave_order(counts: Array) -> Array[String]:
 	var result: Array[String] = []
 	var remaining := counts.duplicate()
+	var bosses := int(remaining.pop_back()) if remaining.size() == ANIMALS.size() else 0
 	while remaining.max() > 0:
 		for index in remaining.size():
 			if remaining[index] > 0:
 				result.append(ANIMALS[index])
 				remaining[index] -= 1
+	for i in bosses:
+		result.append("bear")
 	return result
+
+
+static func tower_investment(tower: Dictionary) -> int:
+	var stats: Dictionary = MONKEYS[tower.kind]
+	return int(stats.cost) + (int(stats.upgrade) if tower.upgraded else 0)

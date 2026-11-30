@@ -45,8 +45,10 @@
 
 | 路径 | 建议尺寸与对齐 |
 | --- | --- |
-| `game/assets/maps/level_1.png` 至 `level_3.png` | 968 × 536。使用对应配置的路径坐标和林口、蕉仓位置。 |
-| `game/assets/towers/{dart,coconut,net}.png` | 180 × 180 透明头像，取自对应猴塔模型，用于塔卡。 |
+| `game/assets/maps/level_1.png` 至 `level_6.png` | 968 × 536。使用对应配置的道路、水域、岩石和林口、蕉仓位置。 |
+| `game/assets/towers/{dart,coconut,net,crossbow,drum,king}.png` | 180 × 180 透明头像，用于塔卡。 |
 | `game/assets/icons/{banana,coin}.png` | 80 × 80 透明图，图标居中。 |
 
-战场角色使用 `game/assets/models/` 中的六个 GLB 模型，脚底原点对应布塔或路径坐标。正交摄像机独立渲染角色，场景灯光、转向和步态由 Godot 驱动。
+前三种猴塔和动物使用 `game/assets/models/` 中的 GLB，其余角色由 `ravine_cast.gd` 构建。脚底原点对应布塔或路径坐标，正交摄像机独立渲染角色。溪谷栈桥用暖木与青绿水面，雾谷回廊用浅雾与石路，月下蕉仓用冷蓝夜潭与暖色蕉仓，路面描边保留清晰对比。
+
+高阶塔用金箭星芒、紫白逐跳雷电和金红横扫区分命中形状。黑熊进场时在顶部中央滑入六段血条，血量随命中更新。携货图标数跟随实际携带量，首领受击时只摇动战场区域。

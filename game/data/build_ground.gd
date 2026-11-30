@@ -10,6 +10,16 @@ const GROVES := [Vector2(76,67), Vector2(361,63), Vector2(626,70), Vector2(893,7
 const STREAM := [Vector2(39,412), Vector2(205,393), Vector2(325,429), Vector2(462,401),
 	Vector2(575,437), Vector2(717,413), Vector2(929,427)]
 const ROCKS := [Vector2(110,73), Vector2(552,90), Vector2(439,397), Vector2(865,353)]
+const RIVER := [Vector2(432, 6), Vector2(450, 103), Vector2(483, 235), Vector2(543, 400), Vector2(575, 530)]
+const PONDS := {
+	5: [Vector2(715, 145), Vector2(119, 75)],
+	6: [Vector2(282, 403), Vector2(125, 70)],
+}
+const RAVINE_ROCKS := {
+	4: [Vector2(132, 93), Vector2(815, 397)],
+	5: [Vector2(110, 103), Vector2(402, 417), Vector2(819, 406)],
+	6: [Vector2(115, 421), Vector2(551, 404), Vector2(865, 406)],
+}
 
 # Only buildable cells appear here. Their values are tower IDs, or -1 for vacant.
 var cells: Dictionary[Vector2, int] = {}
@@ -91,4 +101,13 @@ static func allows(level_id: int, route: Array, point: Vector2) -> bool:
 		for rock: Vector2 in ROCKS:
 			if ((point - rock) / Vector2(53,43)).length_squared() < 1.0:
 				return false
+	if level_id == 4 and near_line(point, RIVER, 39.0 + FOOTPRINT):
+		return false
+	if PONDS.has(level_id):
+		var pond: Array = PONDS[level_id]
+		if ((point - pond[0]) / (pond[1] + HALF)).length_squared() < 1.0:
+			return false
+	for rock: Vector2 in RAVINE_ROCKS.get(level_id, []):
+		if ((point - rock) / Vector2(66, 54)).length_squared() < 1.0:
+			return false
 	return true
