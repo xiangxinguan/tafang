@@ -1,0 +1,214 @@
+extends Node2D
+
+const Ground := preload("res://data/build_ground.gd")
+const Atlas := preload("res://assets/landscape/scenery_atlas.png")
+
+const GOLD_BAMBOO := Rect2(20, 12, 473, 452)
+const JADE_BAMBOO := Rect2(515, 12, 490, 457)
+const BLUE_BAMBOO := Rect2(1031, 12, 490, 456)
+const BOULDERS := Rect2(4, 534, 469, 444)
+const GATE := Rect2(510, 506, 509, 472)
+const BARN := Rect2(1040, 500, 489, 480)
+
+var level_id: int
+var route: PackedVector2Array
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+
+func _draw() -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = 4731 + level_id * 137
+	_verge(random)
+	_water_plants(random)
+	if level_id == 4:
+		_bridge()
+	for at: Vector2 in Ground.GROVES:
+		_grove(at, random)
+	var rocks: Array = Ground.ROCKS if level_id == 3 else Ground.RAVINE_ROCKS.get(level_id, [])
+	for at: Vector2 in rocks:
+		_rock(at, random)
+	_landmarks()
+	if level_id == 6:
+		_fireflies(random)
+
+
+func _paint_prop(source: Rect2, at: Vector2, size: Vector2, tint: Color, flip := false) -> void:
+	var destination := Rect2(Vector2(-size.x / 2.0, -size.y), size)
+	draw_set_transform(at, 0.0, Vector2(-1 if flip else 1, 1))
+	draw_texture_rect_region(Atlas, destination, source, tint)
+	draw_set_transform(Vector2.ZERO)
+
+
+func _shadow(at: Vector2, radius: float, depth := 0.44) -> void:
+	draw_set_transform(at + Vector2(4, 2), -0.1, Vector2(1, depth))
+	for i in range(4, 0, -1):
+		draw_circle(Vector2.ZERO, radius * (0.68 + i * 0.115), Color("#11282428"), true, -1, true)
+	draw_set_transform(Vector2.ZERO)
+
+
+func _grove(at: Vector2, random: RandomNumberGenerator) -> void:
+	var atlas := JADE_BAMBOO
+	var tint := Color.WHITE
+	match level_id:
+		1:
+			atlas = GOLD_BAMBOO if random.randf() < 0.62 else JADE_BAMBOO
+			tint = Color("#f4f0cc")
+		2:
+			tint = Color("#d7f6db")
+		3:
+			atlas = GOLD_BAMBOO if random.randf() < 0.3 else JADE_BAMBOO
+			tint = Color("#d9dbb8")
+		4:
+			tint = Color("#d4f5e4")
+		5:
+			atlas = BLUE_BAMBOO if random.randf() < 0.7 else JADE_BAMBOO
+			tint = Color("#cfe9d5")
+		6:
+			atlas = BLUE_BAMBOO
+			tint = Color("#adbce7")
+	var width := random.randf_range(105.0, 141.0)
+	var height := random.randf_range(72.0, 90.0)
+	var base := at + Vector2(random.randf_range(-6.0, 6.0), 24)
+	_shadow(base + Vector2(2, -6), width * 0.42)
+	_paint_prop(atlas, base, Vector2(width, height), tint, random.randf() > 0.5)
+
+
+func _verge(random: RandomNumberGenerator) -> void:
+	for i in range(1, route.size()):
+		var a := route[i - 1]
+		var b := route[i]
+		var direction := a.direction_to(b)
+		for step in range(40, int(a.distance_to(b)) - 34, 33):
+			var side := -1.0 if random.randf() < 0.5 else 1.0
+			var at := a + direction * step + direction.orthogonal() * side * random.randf_range(34, 44)
+			if Ground.AREA.grow(-17).has_point(at) and not Ground.near_line(at, Array(route), 33.0):
+				if level_id in [3, 4, 5, 6]:
+					var tone := Color("#a5b7c8") if level_id == 6 else Color("#aea88a")
+					draw_set_transform(at, random.randf_range(-0.55, 0.55), Vector2(1, 0.61))
+					var radius := random.randf_range(1.6, 4.1)
+					draw_circle(Vector2(1.3, 1.3), radius + 1, Color("#15271c66"), true, -1, true)
+					draw_circle(Vector2.ZERO, radius, tone.darkened(random.randf_range(.12, .33)), true, -1, true)
+					draw_arc(Vector2.ZERO, radius - 0.4, 3.6, 5.6, 10, Color(tone, .73), 0.8, true)
+					draw_set_transform(Vector2.ZERO)
+				else:
+					var petal := Color("#f2d988") if level_id == 1 else Color("#beefe1")
+					draw_circle(at + Vector2(0, 1), 2.8, Color("#243f2859"), true, -1, true)
+					draw_circle(at, random.randf_range(1.0, 2.2), Color(petal, .78), true, -1, true)
+
+
+func _rock(at: Vector2, random: RandomNumberGenerator) -> void:
+	var tint := Color("#a9bde1") if level_id == 6 else Color("#e0dfc8")
+	var width := random.randf_range(78.0, 104.0)
+	_shadow(at + Vector2(2, 17), width * 0.45, 0.51)
+	_paint_prop(BOULDERS, at + Vector2(0, 26), Vector2(width, width * 0.68), tint, random.randf() > 0.5)
+
+
+func _landmarks() -> void:
+	var gate := route[0]
+	var barn := route[-1]
+	var tint := Color("#c7d4ed") if level_id == 6 else Color.WHITE
+	_shadow(gate + Vector2(0, 8), 35)
+	_shadow(barn + Vector2(0, 12), 41)
+	if level_id == 6:
+		_glow(gate + Vector2(0, -4), 42.0)
+		_glow(barn + Vector2(0, 5), 51.0)
+	_paint_prop(GATE, gate + Vector2(0, 24), Vector2(80, 79), tint)
+	_paint_prop(BARN, barn + Vector2(0, 29), Vector2(91, 81), tint)
+	if level_id == 6:
+		_glow(gate + Vector2(20, -13), 13.0)
+		_glow(barn + Vector2(0, 8), 17.0)
+
+
+func _water_plants(random: RandomNumberGenerator) -> void:
+	if Ground.PONDS.has(level_id):
+		var pond: Array = Ground.PONDS[level_id]
+		for i in 10:
+			var angle := i * TAU / 10.0 + random.randf_range(-0.13, 0.13)
+			var at: Vector2 = pond[0] + Vector2.from_angle(angle) * pond[1] * random.randf_range(0.67, 0.93)
+			if not Ground.near_line(at, Array(route), 36.0):
+				_lily(at, random.randf_range(4.0, 8.5), angle, i % 4 == 0)
+	elif level_id in [2, 4]:
+		var stream: Array = Ground.STREAM if level_id == 2 else Ground.RIVER
+		var offset := 24.0 if level_id == 2 else 37.0
+		for i in range(1, stream.size()):
+			var a: Vector2 = stream[i - 1]
+			var b: Vector2 = stream[i]
+			var normal := a.direction_to(b).orthogonal()
+			for side in [-1, 1]:
+				var at: Vector2 = a.lerp(b, random.randf_range(0.17, 0.85)) + normal * offset * side
+				if Ground.AREA.grow(-15).has_point(at) and not Ground.near_line(at, Array(route), 41.0):
+					_reeds(at, random)
+
+
+func _lily(at: Vector2, size: float, angle: float, bloom: bool) -> void:
+	draw_set_transform(at, angle, Vector2(1, 0.62))
+	draw_arc(Vector2.ZERO, size + 2, 0.2, 5.7, 18, Color("#c3edc24d"), 0.8, true)
+	draw_circle(Vector2(1, 2), size, Color("#113c458e"), true, -1, true)
+	var polygon := PackedVector2Array([Vector2.ZERO])
+	for i in 27:
+		polygon.append(Vector2.from_angle(0.36 + i * TAU / 29.0) * size)
+	draw_colored_polygon(polygon, Color("#688d66") if level_id == 6 else Color("#84a666"))
+	draw_arc(Vector2.ZERO, size - 0.7, 3.1, 5.6, 13, Color("#d2de9e9c"), 1.1, true)
+	draw_set_transform(Vector2.ZERO)
+	if bloom:
+		for i in 5:
+			draw_circle(at + Vector2.from_angle(i * TAU / 5.0) * 2.1, 2.0, Color("#d9bbd0"), true, -1, true)
+		draw_circle(at, 1.1, Color("#f4d78b"), true, -1, true)
+
+
+func _reeds(at: Vector2, random: RandomNumberGenerator) -> void:
+	_shadow(at, 7.0, 0.56)
+	for i in range(-3, 4):
+		var tip := at + Vector2(i * 3.4, -random.randf_range(5.0, 16.0))
+		var bend := tip.lerp(at, 0.47) - Vector2(i * 0.55, 0)
+		draw_colored_polygon(PackedVector2Array([at + Vector2(-1.1, 0), bend + Vector2(-1.8, 0),
+			tip, bend + Vector2(1.5, 0), at + Vector2(1.4, 0)]),
+			Color("#98af61").lerp(Color("#354f3b"), random.randf_range(0.12, 0.73)))
+
+
+func _bridge() -> void:
+	# Existing bridge centerline is the horizontal road segment at y = 121.
+	var deck := Rect2(402, 98, 110, 46)
+	draw_style_box(_deck_shadow(), deck.grow(3))
+	for i in 13:
+		var x := deck.position.x + i * 8.4
+		var plank := Rect2(x, deck.position.y, 8.1, deck.size.y)
+		var pigment := Color("#bd9052").lerp(Color("#87633f"), fmod(i * 0.64, 1))
+		draw_rect(plank, pigment)
+		draw_line(plank.position + Vector2(1, 1), plank.position + Vector2(1, 43),
+			pigment.lightened(0.33), 1, true)
+		draw_line(plank.position + Vector2(5, 9), plank.position + Vector2(4, 32),
+			Color("#613e2b68"), 0.9, true)
+	for y in [97.5, 145.5]:
+		draw_line(Vector2(399, y + 2), Vector2(516, y + 2), Color("#2631259e"), 7, true)
+		draw_line(Vector2(399, y), Vector2(514, y), Color("#99623b"), 5.5, true)
+		draw_line(Vector2(399, y - 1.4), Vector2(514, y - 1.4), Color("#dbb884"), 1.4, true)
+		for x in [400, 439, 477, 511]:
+			draw_circle(Vector2(x, y), 4.1, Color("#614632"), true, -1, true)
+			draw_circle(Vector2(x - 0.5, y - 1), 2.6, Color("#dbb786"), true, -1, true)
+
+
+func _deck_shadow() -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color("#42342b")
+	box.set_corner_radius_all(4)
+	box.shadow_size = 9
+	box.shadow_color = Color("#132a3394")
+	box.shadow_offset = Vector2(3, 9)
+	return box
+
+
+func _glow(at: Vector2, radius: float) -> void:
+	for i in range(9, 0, -1):
+		draw_circle(at, radius * i / 9.0, Color("#ffd78810"), true, -1, true)
+
+
+func _fireflies(random: RandomNumberGenerator) -> void:
+	for i in 22:
+		var at := Vector2(random.randf_range(26, 942), random.randf_range(23, 516))
+		if not Ground.near_line(at, Array(route), 36.0):
+			draw_circle(at, random.randf_range(3.1, 6.0), Color("#f7eb9233"), true, -1, true)
+			draw_circle(at, random.randf_range(0.8, 1.6), Color("#fff6b4b5"), true, -1, true)

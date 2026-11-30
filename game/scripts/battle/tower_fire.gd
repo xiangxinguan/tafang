@@ -61,7 +61,7 @@ static func attack(tower: Dictionary, animals: Array[Animal]) -> Dictionary:
 			damage = 9 if upgraded else 6
 			radius = reach
 			targets = _within(animals, origin, reach)
-	return {"target": target.position, "targets": targets, "radius": radius, "damage": damage}
+	return {"target": target, "targets": targets, "radius": radius, "damage": damage}
 
 
 static func _within(animals: Array[Animal], center: Vector2, radius: float) -> Array[Animal]:

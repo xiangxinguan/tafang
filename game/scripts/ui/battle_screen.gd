@@ -13,7 +13,6 @@ const Style := preload("res://scripts/ui/orchard_style.gd")
 const Art := preload("res://scripts/ui/orchard_art.gd")
 const Result := preload("res://scripts/ui/battle_result.gd")
 const BossBar := preload("res://scripts/ui/boss_bar.gd")
-const WavePreview := preload("res://scripts/ui/wave_preview.gd")
 const DailyConfig := preload("res://scripts/services/daily_config.gd")
 const DailyScores := preload("res://scripts/save/daily_scores.gd")
 
@@ -35,7 +34,6 @@ var pause_button: Button
 var banana_hud: Label
 var coins_hud: Label
 var wave_hud: Label
-var preview := WavePreview.new()
 var modal: Panel
 var chosen := ""
 var slot := -1
@@ -67,9 +65,8 @@ func _ready() -> void:
 	dock.pick.connect(_pick)
 	dock.upgrade_requested.connect(func() -> void: battle.upgrade(slot))
 	dock.sell_requested.connect(func() -> void: battle.sell(slot))
-	dock.preview_requested.connect(func() -> void: preview.visible = not preview.visible)
-	dock.action_requested.connect(_act)
-	add_child(preview)
+	dock.action_requested.connect(battle.start_wave)
+	dock.speed_requested.connect(_set_speed)
 	battle.changed.connect(_refresh)
 	battle.tower_sold.connect(func(_id: int) -> void:
 		slot = -1
@@ -146,12 +143,11 @@ func _map_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func _act() -> void:
-	if battle.active:
-		battle.speed = 3 - battle.speed
-		_refresh()
-	else:
-		battle.start_wave()
+func _set_speed(value: int) -> void:
+	if battle.over or battle.paused:
+		return
+	battle.speed = value
+	_refresh()
 
 
 func _refresh() -> void:
@@ -162,7 +158,6 @@ func _refresh() -> void:
 	board.affordable = chosen != "" and battle.can_build(chosen)
 	board.build_kind = chosen
 	dock.refresh(chosen, slot)
-	preview.refresh(battle)
 
 
 func _pulse_bananas() -> void:

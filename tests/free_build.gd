@@ -88,10 +88,16 @@ func test_input() -> void:
 	click(Vector2(24,88) + at - Vector2(0,31))
 	click(screen.dock.upgrade_button.get_global_rect().get_center())
 	check(screen.battle.towers[id].upgraded and screen.battle.coins == 50, "select visible monkey and upgrade")
+	click(screen.dock.speed_buttons[1].get_global_rect().get_center())
+	check(screen.battle.speed == 2 and not screen.battle.active
+		and screen.dock.speed_buttons[1].button_pressed, "2x selected before first wave without starting")
 	click(screen.dock.action.get_global_rect().get_center())
 	check(screen.battle.active and app.save.pending.towers[id].upgraded, "first wave and checkpoint")
-	click(screen.dock.action.get_global_rect().get_center())
-	check(screen.battle.speed == 2, "2x during fight")
+	click(screen.dock.speed_buttons[0].get_global_rect().get_center())
+	check(screen.battle.speed == 1 and screen.dock.speed_buttons[0].button_pressed
+		and not screen.dock.speed_buttons[1].button_pressed, "1x during fight and exclusive selection")
+	click(screen.dock.speed_buttons[0].get_global_rect().get_center())
+	check(screen.battle.speed == 1 and screen.dock.speed_buttons[0].button_pressed, "current speed stays selected")
 	screen.board.cast_layer.sync(0.016)
 	check(screen.board.cast_layer.monkeys.size() == 1 and screen.board.cast_layer.wildlife.size() == 1,
 		"real 3D models for tower and animal")

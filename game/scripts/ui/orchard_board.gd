@@ -63,13 +63,17 @@ func _draw_tiles() -> void:
 	for at: Vector2 in battle.ground.cells:
 		var rect := Ground.square(at).grow(-1.5)
 		var free := battle.ground.cells[at] == -1
-		var border := Color("#49693e84")
-		var fill := Color("#eaf5c015")
 		if building and free:
-			border = Color("#e4f4b6cb")
-			fill = Color("#daef9b37")
-		tiles.draw_rect(rect, fill)
-		tiles.draw_rect(rect, border, false, 1.5, true)
+			tiles.draw_rect(rect, Color("#e3f5bd37"))
+			tiles.draw_rect(rect, Color("#263b26be"), false, 2.8, true)
+			tiles.draw_rect(rect, Color("#edf8cbec"), false, 1.2, true)
+		else:
+			var outline := Color("#c7ddae46") if free else Color("#fff1a37c")
+			for corner in [rect.position, Vector2(rect.end.x, rect.position.y),
+					Vector2(rect.position.x, rect.end.y), rect.end]:
+				var inward: Vector2 = (at - corner).sign() * 6.5
+				tiles.draw_line(corner + Vector2(inward.x, 0), corner, outline, 1.1, true)
+				tiles.draw_line(corner, corner + Vector2(0, inward.y), outline, 1.1, true)
 
 
 func _draw() -> void:

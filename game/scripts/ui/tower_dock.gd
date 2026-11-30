@@ -3,7 +3,7 @@ extends Control
 signal pick(kind: String)
 signal upgrade_requested
 signal sell_requested
-signal preview_requested
+signal speed_requested(value: int)
 signal action_requested
 
 const Style := preload("res://scripts/ui/orchard_style.gd")
@@ -16,18 +16,12 @@ class Portrait extends Node2D:
 	var locked := false
 
 	func _draw() -> void:
-		if locked:
-			var shade := Color("#625c52")
-			draw_circle(Vector2(-9, -14), 9, shade, true, -1, true)
-			draw_circle(Vector2(-9, 14), 9, shade, true, -1, true)
-			draw_circle(Vector2(-3, 0), 20, shade, true, -1, true)
-			draw_circle(Vector2(8, 0), 13, shade, true, -1, true)
+		var image := Art.texture("towers", kind)
+		if image:
+			var ink := Color("#554c42a8") if locked else Color.WHITE
+			draw_texture_rect(image, Rect2(-30, -30, 60, 60), false, ink)
 		else:
-			var image := Art.texture("towers", kind)
-			if image:
-				draw_texture_rect(image, Rect2(-29, -29, 58, 58), false)
-			else:
-				Art.monkey(self, kind, Vector2.ZERO)
+			Art.monkey(self, kind, Vector2.ZERO)
 
 var battle: Battle
 var cards: Dictionary = {}
@@ -35,6 +29,7 @@ var prices: Dictionary = {}
 var upgrade_button: Button
 var sell_button: Button
 var action: Button
+var speed_buttons: Array[Button] = []
 var heading: Label
 var detail: Label
 var tally: Label
@@ -57,10 +52,18 @@ func _ready() -> void:
 	for index in Data.TOWERS.size():
 		_add_card(index)
 	tally = Style.label(self, "", Vector2(20, 525), 18)
-	var info := Style.button(self, "预告", Rect2(13, 585, 70, 64), "blue")
-	info.pressed.connect(func() -> void: preview_requested.emit())
-	action = Style.button(self, "开始守园", Rect2(91, 585, 142, 64), "green")
+	action = Style.button(self, "开始守园", Rect2(13, 585, 108, 64), "green")
+	action.add_theme_font_size_override("font_size", 17)
 	action.pressed.connect(func() -> void: action_requested.emit())
+	for value in [1, 2]:
+		var speed := Style.button(self, "%d×" % value, Rect2(128 + 55 * (value - 1), 585, 50, 64))
+		speed.tooltip_text = "%d 倍速" % value
+		speed.toggle_mode = true
+		speed.add_theme_font_size_override("font_size", 19)
+		speed.add_theme_stylebox_override("pressed", Style.surface(Color("#2d716d"), 10, Color("#193f42"), 2))
+		speed.add_theme_color_override("font_pressed_color", Color("#fff5d8"))
+		speed.pressed.connect(func() -> void: speed_requested.emit(value))
+		speed_buttons.append(speed)
 
 
 func _add_card(index: int) -> void:
@@ -118,8 +121,13 @@ func refresh(kind: String, index: int) -> void:
 		sell_button.show()
 		sell_button.disabled = battle.over
 		sell_button.text = "出售 +%d" % battle.sell_price(index)
-	action.disabled = battle.over
-	action.text = "%d× 速度" % battle.speed if battle.active else "开始守园"
+	action.disabled = battle.over or battle.active
+	action.text = "守园中" if battle.active else "开始守园"
 	if battle.countdown > 0:
 		action.text = "下波 %d 秒" % ceili(battle.countdown)
+	if battle.over:
+		action.text = "战斗结束"
+	for i in speed_buttons.size():
+		speed_buttons[i].set_pressed_no_signal(battle.speed == i + 1)
+		speed_buttons[i].disabled = battle.over
 	tally.text = "已失窃 %d 串   ·   追回 %d 串" % [battle.escaped, battle.recovered]

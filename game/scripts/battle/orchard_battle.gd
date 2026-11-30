@@ -3,8 +3,7 @@ extends Path2D
 signal changed
 signal checkpoint(snapshot: Dictionary)
 signal tower_sold(id: int)
-signal fired(kind: String, from: Vector2, to: Vector2, radius: float, slot: int)
-signal chained(points: PackedVector2Array)
+signal fired(kind: String, from: Vector2, attack: Dictionary, slot: int)
 signal animal_spawned(animal: Animal)
 signal struck(animal: Animal)
 signal defeated(at: Vector2, reward: int)
@@ -215,12 +214,7 @@ func _fire(index: int, tower: Dictionary) -> void:
 	if attack.is_empty():
 		return
 	tower.cooldown = Data.MONKEYS[tower.kind].interval
-	fired.emit(tower.kind, tower.position, attack.target, attack.radius, index)
-	if tower.kind == "drum":
-		var points := PackedVector2Array([tower.position])
-		for animal: Animal in attack.targets:
-			points.append(animal.position)
-		chained.emit(points)
+	fired.emit(tower.kind, tower.position, attack, index)
 	for animal: Animal in attack.targets:
 		_hit(animal, attack.damage, tower.kind == "crossbow")
 

@@ -16,7 +16,7 @@ var current: Control
 
 
 func _ready() -> void:
-	get_window().title = "猴子塔防 · 方格布阵"
+	get_window().title = "猴子塔防 · 实体攻击版"
 	theme = Style.THEME
 	_home()
 

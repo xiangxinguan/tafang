@@ -4,17 +4,19 @@
 
 首页的「每日守园」按上海日期读取已发布排期。同一天的不同配置版本各自记最佳保蕉数，战役续玩点保存在战役存档。
 
+六张地图分别配有地表材质、道路铺装、竹林景物和地形光照。[查看六关实机地图](docs/六关地图实机预览.jpg)。
+
 ## Windows 试玩
 
 1. 使用 Godot **4.7.2 stable** 导入 [game/project.godot](game/project.godot)。
 2. 按 **F5**，进入「开始战役」。选中「竹林小径」节点，看关卡预览后点「进入战斗」。
 3. 先选右侧猴塔，再点地图上高亮的方格（建造位按 48 像素方格划分）。道路、林口、蕉仓、竹丛、河道、岩石和已有猴塔占据的格子不可建造。点已放置的猴子可以升级，或在右侧按七成返价出售。
-4. 点一次「开始守园」。以后每波结束自动倒数 3 秒，期间可补塔或点击倒计时立即开波。暂停也会冻结倒计时。要续玩，在选关页选择「继续」。
+4. 点一次「开始守园」。以后每波结束自动倒数 3 秒，期间可补塔或点击倒计时立即开波。右侧的「1×」「2×」可在开波前或战斗中单独选择。暂停也会冻结倒计时。要续玩，在选关页选择「继续」。
 
-本机也可在仓库根目录用 PowerShell 运行。
+在仓库根目录也可用 PowerShell 运行。将示例中的 Godot 路径换成你的实际安装位置。
 
 ```powershell
-& 'D:/Marika/tools/tafang/godot/Godot_v4.7.2-stable_win64.exe' --path game
+& 'C:/Godot/Godot_v4.7.2-stable_win64.exe' --path game
 ```
 
 ## 本地每日守园
@@ -35,17 +37,17 @@ Windows 上的 Godot 默认请求 `http://127.0.0.1:54321/functions/v1/daily-cha
 
 ## Android 调试包
 
-[阶段三调试 APK](build/tafang-stage3-debug.apk) 面向 ARM64 安卓设备，沿用 3D 试玩版的包名。在 Godot 中选择 `Android 3D Playtest` 预设可重新导出此版本。
+在 Godot 中选择 `Android 3D Playtest` 预设可从当前源码导出 ARM64 调试包。仓库中的 [3D 试玩 APK](build/tafang-3d-playtest.apk) 对应较早的三关版本。
 
 使用同版导出模板、OpenJDK 17 和 Android SDK，在 Godot 的「项目 → 导出」选择 `Android` 预设。历史调试包可直接下载：[阶段一](build/tafang-phase1-debug.apk)、[阶段二](build/tafang-phase2-debug.apk)。修改游戏后重新导出即可生成对应的调试包。双端真机和发布进度见 [PROGRESS.md](PROGRESS.md)。
 
 ## 玩法回归测试
 
-在仓库根目录使用同版 Godot 运行。三个脚本分别检查原网格玩法及前三关、后三关配额与高阶塔，以及黑熊与终局存档。
+在仓库根目录使用同版 Godot 运行。脚本检查原网格玩法及前三关、后三关配额与高阶塔、黑熊与终局存档，以及六种实体攻击的飞行、到达和清理。
 
 ```powershell
-$godot = 'D:/Marika/tools/tafang/godot/Godot_v4.7.2-stable_win64_console.exe'
-foreach ($test in 'free_build', 'ravine_campaign', 'boss_finale') {
+$godot = 'C:/Godot/Godot_v4.7.2-stable_win64_console.exe'
+foreach ($test in 'free_build', 'ravine_campaign', 'boss_finale', 'projectile_motion') {
     & $godot --headless --path game --script (Resolve-Path "tests/$test.gd")
     if ($LASTEXITCODE -ne 0) { break }
 }
@@ -59,6 +61,7 @@ foreach ($test in 'free_build', 'ravine_campaign', 'boss_finale') {
 | `game/data/` | [campaign.gd](game/data/campaign.gd) 定义六关、动物、猴塔和波次，后三关配置位于 [ravine_levels.gd](game/data/ravine_levels.gd) |
 | `game/scripts/` | `battle/` 战斗规则，`ui/` 页面与表现，`save/` 本地存档 |
 | `game/assets/` | 图标和共用 Theme，PNG 替换位置见视觉规范 |
+| `tools/models/` | GLB 角色、攻击物和塔卡头像的生成脚本 |
 | `supabase/` | [每日排期迁移](supabase/migrations/20261130000100_daily_challenge.sql)和[查询函数](supabase/functions/daily-challenge/index.ts) |
 | `docs/` | [UI 视觉规范](docs/UI_STYLE_GUIDE.md)、第一阶段流程素材和环境搭建报告 |
 

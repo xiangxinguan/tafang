@@ -25,13 +25,19 @@
 
 ## 批次交接
 
+2026-11-30｜六种实体攻击｜Windows 本地完成，移动端待测｜竹镖、椰果、藤网、弩箭、雷珠和金箍棒 GLB；命中表现对齐飞行到达｜Godot 4.7.2 图形与无界面各通过 58 项攻击回归；六关战役与黑熊回归通过。[六种攻击物与实机画面](docs/六种实体攻击.jpg)
+
+2026-11-30｜角色模型与倍速按钮｜Windows 本地完成，移动端待测｜十二个 GLB 模型、六张同源头像、独立 1×／2× 按钮｜Godot 4.7.2 图形和无界面回归各通过 64 项，后三关模拟通关及末关 18 项首领检查通过。[角色模型](docs/十二个3D角色.jpg) · [战斗界面](docs/角色与独立倍速实机.png)
+
+2026-11-30｜六关地图美术｜Windows 本地完成，移动端待测｜地表和景物图集、道路与水岸着色、布塔格高亮｜Godot 4.7.2 OpenGL 逐关检查实机画面。前三关 62 项、后三关模拟通关和末关 18 项首领检查通过。[六关实机预览](docs/六关地图实机预览.jpg)
+
 2026-11-30｜4A 每日排期与函数｜本地通过｜[迁移](supabase/migrations/20261130000100_daily_challenge.sql)、[Edge Function](supabase/functions/daily-challenge/index.ts)、[本地样例](supabase/fixtures/daily_challenge.sql)｜本地 curl 200／404／404；以 anon 查询验证未发布排期不可读；用生产日期函数验证上海 23:59 和 00:01 分属两天；保留本地已发布样例供 4B 联调｜下一项 4B，Godot 读取排期与成绩隔离。
 
 2026-11-30｜4B 每日守园｜本地通过｜[挑战页](game/scripts/ui/daily_page.gd)、[请求与缓存](game/scripts/services/daily_challenge_client.gd)、[独立成绩](game/scripts/save/daily_scores.gd)｜Windows 图形运行从首页完成四条路径，联网三波保住 20 串，本机不可达端口模拟断连，旧日期缓存被拒绝，无文件时也可回战役。未解锁排期展示前置条件，同日同版本只保留较高分，战役解锁和第 2 波续玩点逐字节保留。62 项原玩法、后三关及 18 项首领回归通过｜下一项 5A，配置设备可访问的接口地址并补双端真机证据。
 
 2026-11-30｜3A 后三关普通战斗｜本地通过｜`game/data/ravine_levels.gd`、`tower_fire.gd`、`campaign_preview.gd`、`tests/ravine_campaign.gd`｜Windows Godot 4.7.2，普通波次全通、穿甲与连锁及猴王上限通过，62 项原玩法回归通过，OpenGL 查看三图和三种技能｜下一项 3B，在月下蕉仓末波队尾接入黑熊。
 
-2026-11-30｜3B 首领与六关闭环｜本地通过，双端真机待测｜[后三关测试](tests/ravine_campaign.gd)、[首领测试](tests/boss_finale.gd)、[Android 调试 APK](build/tafang-stage3-debug.apk)｜Godot 4.7.2 以 1×／2× 确认黑熊在第 10 波 17.6 秒模拟时间作为第 23 只出场，全部战役仅出现一次。只剩两串时取走并归还两串，暂空在途继续，累计失窃 20 串才失败。Windows OpenGL 查看血条、震动、携货和徽章，另进程读回终局记录｜下一项 4A，每日排期与函数。
+2026-11-30｜3B 首领与六关闭环｜本地通过，双端真机待测｜[后三关测试](tests/ravine_campaign.gd)、[首领测试](tests/boss_finale.gd)、本地 Android 调试包｜Godot 4.7.2 以 1×／2× 确认黑熊在第 10 波 17.6 秒模拟时间作为第 23 只出场，全部战役仅出现一次。只剩两串时取走并归还两串，暂空在途继续，累计失窃 20 串才失败。Windows OpenGL 查看血条、震动、携货和徽章，另进程读回终局记录｜下一项 4A，每日排期与函数。
 
 2026-11-30｜网格布塔与出售｜本地完成，图形点测待补｜`game/data/build_ground.gd`、`game/scripts/battle/orchard_battle.gd`、`game/scripts/ui/tower_dock.gd`、`game/scripts/ui/orchard_board.gd`、`tests/free_build.gd`｜无界面回归 61 项全过：方格吸附、同格选择、旧存档迁移、出售返还七成、三关 1×／2× 通关与失败结算｜下一项为 Windows 与安卓点测网格和出售交互
 

@@ -12,6 +12,7 @@ class Figure:
 	var feet: Array[Node3D] = []
 	var tail: Node3D
 	var cargo: Node3D
+	var weapon: Node3D
 
 	func _init(stage: SubViewport, kind: String) -> void:
 		root = Studio.figure(kind)
@@ -20,6 +21,7 @@ class Figure:
 			feet.append(n)
 		tail = root.find_child("Tail", true, false)
 		cargo = root.find_child("Cargo", true, false)
+		weapon = root.find_child("Weapon", true, false)
 
 	func walk(phase: float) -> void:
 		for i in feet.size():
@@ -61,12 +63,14 @@ func ground(point: Vector2) -> Vector3:
 
 
 func sync(delta: float) -> void:
+	fx.projectiles.sync(stage, ground, fx.clock)
 	for id: int in battle.towers:
 		var tower: Dictionary = battle.towers[id]
 		if not monkeys.has(id):
 			monkeys[id] = Figure.new(stage, tower.kind)
 			monkeys[id].root.rotation.y = -0.34
-		var actor: Node3D = monkeys[id].root
+		var monkey: Figure = monkeys[id]
+		var actor := monkey.root
 		var base: Vector3 = ground(tower.position)
 		actor.position = base
 		actor.scale = Vector3.ONE * (1.08 if tower.upgraded else 1.0)
@@ -75,7 +79,11 @@ func sync(delta: float) -> void:
 			var angle := atan2(target.x, target.y / sin(TILT))
 			actor.rotation.y = lerp_angle(actor.rotation.y, angle, minf(1.0, delta * 16.0))
 			actor.rotation.x = -fx.kick(id) * 0.031
-	for animal in battle.animals:
+		if monkey.weapon:
+			monkey.weapon.visible = not fx.projectiles.staff_in_motion(id, fx.clock)
+	var visible_animals: Array[Battle.Animal] = battle.animals.duplicate()
+	visible_animals.append_array(fx.fading.keys())
+	for animal: Battle.Animal in visible_animals:
 		if not wildlife.has(animal):
 			wildlife[animal] = Figure.new(stage, animal.kind)
 		var figure: Figure = wildlife[animal]
@@ -91,6 +99,6 @@ func sync(delta: float) -> void:
 			figure.cargo.visible = animal.carrying > 0
 		figure.walk(phase)
 	for animal in wildlife.keys():
-		if not battle.animals.has(animal):
+		if not visible_animals.has(animal):
 			wildlife[animal].root.queue_free()
 			wildlife.erase(animal)
