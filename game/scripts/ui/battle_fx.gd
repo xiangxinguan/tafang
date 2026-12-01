@@ -1,6 +1,9 @@
 extends Node2D
 
-signal delivered
+signal animal_reacted(kind: String, at: Vector2, defeated: bool)
+signal reward_shown(at: Vector2)
+signal return_started(at: Vector2)
+signal delivered(at: Vector2)
 
 const Art := preload("res://scripts/ui/orchard_art.gd")
 const Battle := preload("res://scripts/battle/orchard_battle.gd")
@@ -41,8 +44,9 @@ func _fire(kind: String, from: Vector2, attack: Dictionary, slot: int) -> void:
 
 func _strike(animal: Animal) -> void:
 	_last_impact = _arrivals.get(animal, clock)
-	hits.append({"animal": animal, "time": _last_impact})
-	if animal.health == 0:
+	var defeated := animal.health == 0
+	hits.append({"animal": animal, "time": _last_impact, "defeated": defeated})
+	if defeated:
 		fading[animal] = _last_impact + .07
 
 
@@ -57,21 +61,30 @@ func _process(delta: float) -> void:
 	projectiles.advance(clock)
 	for i in range(hits.size() - 1, -1, -1):
 		var hit := hits[i]
+		if previous < hit.time and clock >= hit.time:
+			var animal: Animal = hit.animal
+			animal_reacted.emit(animal.kind, animal.position, hit.defeated)
+			if animal.kind == "bear":
+				tremor_point = animal.position
+				tremor_end = clock + .24
 		if clock - float(hit.time) >= .12:
 			hits.remove_at(i)
-		elif previous < hit.time and clock >= hit.time and hit.animal.kind == "bear":
-			tremor_point = hit.animal.position
-			tremor_end = clock + .24
 	for animal: Animal in fading.keys():
 		if clock >= fading[animal]:
 			fading.erase(animal)
 	for i in range(coins.size() - 1, -1, -1):
-		if clock - coins[i].time > .75:
+		var coin := coins[i]
+		if previous < coin.time and clock >= coin.time:
+			reward_shown.emit(coin.at)
+		if clock - coin.time > .75:
 			coins.remove_at(i)
 	for i in range(flights.size() - 1, -1, -1):
-		if clock - flights[i].time > .58:
+		var flight := flights[i]
+		if previous < flight.time and clock >= flight.time:
+			return_started.emit(flight.at)
+		if clock - flight.time > .58:
 			flights.remove_at(i)
-			delivered.emit()
+			delivered.emit(flight.to)
 	queue_redraw()
 
 

@@ -46,8 +46,9 @@ static func outline(node: Label) -> void:
 	node.add_theme_constant_override("outline_size", 2)
 
 
-static func button(parent: Control, value: String, area: Rect2, skin := "") -> Button:
+static func button(parent: Control, value: String, area: Rect2, skin := "", tap := true) -> Button:
 	var node := Elastic.new()
+	node.tap = tap
 	node.text = value
 	node.position = area.position
 	node.size = area.size

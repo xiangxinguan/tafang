@@ -6,6 +6,8 @@
 
 六张地图分别配有地表材质、道路铺装、竹林景物和地形光照。[查看六关实机地图](docs/六关地图实机预览.jpg)。
 
+各关环境音、猴塔和动物音效均可离线合成。首页和战斗暂停面板有音乐、环境、音效三路音量设置。[音频清单及复建命令](docs/AUDIO.md)
+
 ## Windows 试玩
 
 1. 使用 Godot **4.7.2 stable** 导入 [game/project.godot](game/project.godot)。
@@ -43,12 +45,12 @@ Windows 上的 Godot 默认请求 `http://127.0.0.1:54321/functions/v1/daily-cha
 
 ## 玩法回归测试
 
-在仓库根目录使用同版 Godot 运行。脚本检查原网格玩法及前三关、后三关配额与高阶塔、黑熊与终局存档，以及六种实体攻击的飞行、到达和清理。
+在仓库根目录使用同版 Windows Godot 运行。脚本检查原网格玩法、战役与终局存档、实体攻击时序，以及分组音效和关键音效并发。
 
 ```powershell
 $godot = 'C:/Godot/Godot_v4.7.2-stable_win64_console.exe'
-foreach ($test in 'free_build', 'ravine_campaign', 'boss_finale', 'projectile_motion') {
-    & $godot --headless --path game --script (Resolve-Path "tests/$test.gd")
+foreach ($test in 'free_build', 'ravine_campaign', 'boss_finale', 'projectile_motion', 'battle_audio') {
+    & $godot --display-driver headless --audio-driver WASAPI --path game --script (Resolve-Path "tests/$test.gd")
     if ($LASTEXITCODE -ne 0) { break }
 }
 ```

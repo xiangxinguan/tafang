@@ -8,13 +8,16 @@ signal animal_spawned(animal: Animal)
 signal struck(animal: Animal)
 signal defeated(at: Vector2, reward: int)
 signal bananas_returned(at: Vector2, to: Vector2, amount: int)
+signal cargo_taken(at: Vector2, amount: int)
+signal cargo_escaped(at: Vector2, amount: int)
+signal wave_phase(event: WaveEvent)
 signal settled(won: bool)
 
+enum WaveEvent {STARTED, ENDED, TICK}
 const Data := preload("res://data/campaign.gd")
 const Animal := preload("res://scripts/battle/animal.gd")
 const Aim := preload("res://scripts/battle/tower_fire.gd")
 const Wave := preload("res://scripts/battle/wave_queue.gd")
-
 const Ground := preload("res://data/build_ground.gd")
 const BETWEEN_WAVES := 3.0
 const SELL_FRACTION := 0.70
@@ -84,29 +87,28 @@ func build_tower(point: Vector2, kind: String) -> int:
 	_next_id += 1
 	var at := Ground.center(point)
 	towers[id] = {"kind": kind, "upgraded": false, "cooldown": 0.0, "position": at}
-	if kind == "king":
-		king_built = true
+	king_built = king_built or kind == "king"
 	ground.cells[at] = id
 	coins -= int(Data.MONKEYS[kind].cost)
 	_towers_changed()
 	return id
 
 
-func upgrade(index: int) -> void:
+func upgrade(index: int) -> bool:
 	if paused or over or not towers.has(index):
-		return
+		return false
 	var tower: Dictionary = towers[index]
 	var price: int = Data.MONKEYS[tower.kind].upgrade
 	if tower.upgraded or coins < price:
-		return
+		return false
 	tower.upgraded = true
 	coins -= price
 	_towers_changed()
+	return true
 
 
 func sell_price(id: int) -> int:
 	return roundi(Data.tower_investment(towers[id]) * SELL_FRACTION)
-
 
 func sell(id: int) -> void:
 	if paused or over or not towers.has(id):
@@ -140,6 +142,7 @@ func start_wave() -> void:
 		tower.cooldown = 0.0
 	_save_wave_start()
 	active = true
+	wave_phase.emit(WaveEvent.STARTED)
 	_spawn(_queue.start(level.waves[wave], level.interval))
 	set_physics_process(true)
 	changed.emit()
@@ -159,6 +162,7 @@ func _physics_process(delta: float) -> void:
 		if countdown <= 0.00001:
 			start_wave()
 		elif ceili(countdown) != previous:
+			wave_phase.emit(WaveEvent.TICK)
 			changed.emit()
 		return
 	for step in speed:
@@ -176,14 +180,16 @@ func _step(delta: float) -> void:
 		if animal.returning and animal.distance == 0.0:
 			escaped += animal.carrying
 			animals.erase(animal)
+			if animal.carrying > 0:
+				cargo_escaped.emit(animal.position, animal.carrying)
 			changed.emit()
 			if escaped == Data.BANANAS:
 				_finish(false)
 				return
 		elif not animal.returning and animal.distance == _length:
-			animal.returning = true
-			animal.carrying = mini(bananas, animal.stats.carry)
-			bananas -= animal.carrying
+			bananas -= animal.take_bananas(bananas)
+			if animal.carrying > 0:
+				cargo_taken.emit(animal.position, animal.carrying)
 			changed.emit()
 
 	for index: int in towers:
@@ -195,6 +201,7 @@ func _step(delta: float) -> void:
 		coins += 20
 		wave += 1
 		active = false
+		wave_phase.emit(WaveEvent.ENDED)
 		if wave == level.waves.size():
 			_finish(true)
 		else:

@@ -218,5 +218,6 @@ func run() -> void:
 		simulation(level,true,1)
 		simulation(level,true,2)
 	simulation(1,false,2)
+	await create_timer(.10).timeout
 	print("%d checks, %d failures" % [checks, failures])
 	quit(int(failures > 0))

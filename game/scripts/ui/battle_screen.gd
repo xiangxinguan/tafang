@@ -15,6 +15,8 @@ const Result := preload("res://scripts/ui/battle_result.gd")
 const BossBar := preload("res://scripts/ui/boss_bar.gd")
 const DailyConfig := preload("res://scripts/services/daily_config.gd")
 const DailyScores := preload("res://scripts/save/daily_scores.gd")
+const Pause := preload("res://scripts/ui/battle_pause.gd")
+const Mix := preload("res://scripts/audio/audio_manager.gd")
 
 class HudIcon extends Node2D:
 	var kind: String
@@ -40,6 +42,7 @@ var slot := -1
 var boss_mount: Control
 var boss_bar: BossBar
 var banana_pulse: Tween
+@onready var mix := get_node("/root/AudioManager") as Mix
 
 
 func _ready() -> void:
@@ -63,7 +66,7 @@ func _ready() -> void:
 	dock.position = Vector2(1010, 23)
 	add_child(dock)
 	dock.pick.connect(_pick)
-	dock.upgrade_requested.connect(func() -> void: battle.upgrade(slot))
+	dock.upgrade_requested.connect(_upgrade)
 	dock.sell_requested.connect(func() -> void: battle.sell(slot))
 	dock.action_requested.connect(battle.start_wave)
 	dock.speed_requested.connect(_set_speed)
@@ -91,7 +94,7 @@ func _create_hud() -> void:
 		boss_bar.battle = battle
 		boss_mount.add_child(boss_bar)
 	wave_hud = _value(Vector2(783, 31))
-	pause_button = Style.button(self, "Ⅱ", Rect2(931, 22, 59, 53), "blue")
+	pause_button = Style.button(self, "Ⅱ", Rect2(931, 22, 59, 53), "blue", false)
 	pause_button.tooltip_text = "暂停"
 	pause_button.pressed.connect(_pause)
 
@@ -133,6 +136,9 @@ func _map_input(event: InputEvent) -> void:
 			slot = battle.build_tower(point, chosen)
 			if slot >= 0:
 				chosen = ""
+				mix.ui(&"place")
+			elif battle.space_free(point) and battle.coins < Data.MONKEYS[chosen].cost:
+				mix.ui(&"unaffordable")
 		else:
 			slot = battle.tower_at(point)
 			if slot < 0:
@@ -143,9 +149,18 @@ func _map_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _upgrade() -> void:
+	if battle.upgrade(slot):
+		mix.ui(&"upgrade")
+	elif not battle.paused and not battle.over:
+		mix.ui(&"unaffordable")
+
+
 func _set_speed(value: int) -> void:
 	if battle.over or battle.paused:
 		return
+	if battle.speed != value:
+		mix.ui(&"speed_1" if value == 1 else &"speed_2")
 	battle.speed = value
 	_refresh()
 
@@ -160,7 +175,7 @@ func _refresh() -> void:
 	dock.refresh(chosen, slot)
 
 
-func _pulse_bananas() -> void:
+func _pulse_bananas(_at: Vector2) -> void:
 	if banana_pulse:
 		banana_pulse.kill()
 	banana_pulse = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -178,11 +193,8 @@ func _pause() -> void:
 		boss_bar.pause(true)
 	if banana_pulse and banana_pulse.is_running():
 		banana_pulse.pause()
-	modal = Style.popup(self, Vector2(446, 320))
-	Style.label(modal, "战斗暂停", Vector2(39, 31), 42)
-	Style.button(modal, "继续战斗", Rect2(38, 124, 370, 61), "green").pressed.connect(_resume)
-	var leave := "返回选关" if challenge.is_empty() else "返回每日守园"
-	Style.button(modal, leave, Rect2(38, 208, 370, 61)).pressed.connect(func() -> void: quit_requested.emit())
+	mix.ui(&"pause")
+	modal = Pause.show_in(self, not challenge.is_empty(), _resume, quit_requested.emit)
 
 
 func _resume() -> void:
@@ -192,6 +204,7 @@ func _resume() -> void:
 	modal = null
 	battle.pause(false)
 	board.pause(false)
+	mix.ui(&"resume")
 	if boss_bar:
 		boss_bar.pause(false)
 	if banana_pulse and banana_pulse.is_valid():
@@ -202,7 +215,7 @@ func _notification(what: int) -> void:
 	var backgrounded := what == MainLoop.NOTIFICATION_APPLICATION_PAUSED \
 		or what == MainLoop.NOTIFICATION_APPLICATION_FOCUS_OUT
 	if backgrounded and is_node_ready():
-		_pause()
+		_pause.call_deferred()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -215,16 +228,17 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _result(won: bool) -> void:
-	var first := false
+	var first := challenge.is_empty() and save.finish(level_id, won, battle.bananas)
 	var daily_best := -1
-	if challenge.is_empty():
-		first = save.finish(level_id, won, battle.bananas)
-	elif won:
-		daily_best = daily_scores.record(challenge.date, challenge.config_version, battle.bananas)
-	else:
+	var new_record := false
+	if not challenge.is_empty():
 		daily_best = daily_scores.best(challenge.date, challenge.config_version)
+		if won and battle.bananas > daily_best:
+			daily_best = daily_scores.record(challenge.date, challenge.config_version, battle.bananas)
+			new_record = true
 	pause_button.disabled = true
 	await get_tree().create_timer(0.62).timeout
+	mix.result(won, new_record or (first and level_id < Data.LEVELS.size()))
 	modal = Result.show_in(self, battle, won, first, save, daily_best)
 	modal.get_node("Replay").pressed.connect(func() -> void: replay_requested.emit())
 	modal.get_node("Leave").pressed.connect(func() -> void: quit_requested.emit())

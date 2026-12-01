@@ -7,9 +7,11 @@ const Terrain := preload("res://scripts/ui/orchard_terrain.gd")
 const FX := preload("res://scripts/ui/battle_fx.gd")
 const Cast := preload("res://scripts/ui/orchard_cast.gd")
 const Ground := preload("res://data/build_ground.gd")
+const Audio := preload("res://scripts/audio/battle_audio.gd")
 
 var battle: Battle
 var fx := FX.new()
+var audio := Audio.new()
 var cast_layer := Cast.new()
 var tiles := Node2D.new()
 var indicators := Node2D.new()
@@ -41,6 +43,9 @@ func _ready() -> void:
 	add_child(indicators)
 	indicators.draw.connect(_draw_indicators)
 	add_child(fx)
+	audio.battle = battle
+	audio.fx = fx
+	add_child(audio)
 
 
 func _process(delta: float) -> void:
@@ -57,6 +62,7 @@ func select_slot(index: int) -> void:
 func pause(value: bool) -> void:
 	set_process(not value)
 	fx.set_process(not value)
+	audio.pause(value)
 
 
 func _draw_tiles() -> void:

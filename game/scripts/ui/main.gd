@@ -9,10 +9,13 @@ const Preview := preload("res://scripts/ui/campaign_preview.gd")
 const DailyPage := preload("res://scripts/ui/daily_page.gd")
 const DailyConfig := preload("res://scripts/services/daily_config.gd")
 const DailyScores := preload("res://scripts/save/daily_scores.gd")
+const AudioSettings := preload("res://scripts/ui/audio_settings.gd")
+const Mix := preload("res://scripts/audio/audio_manager.gd")
 
 var save := Save.new()
 var daily_scores := DailyScores.new()
 var current: Control
+@onready var mix := get_node("/root/AudioManager") as Mix
 
 
 func _ready() -> void:
@@ -27,6 +30,7 @@ func _show(page: Control) -> void:
 		current.queue_free()
 	current = page
 	current.size = size
+	mix.menu_music(not page is BattleScreen)
 	add_child(current)
 
 
@@ -53,6 +57,14 @@ func _home() -> void:
 	Style.label(page, "布下猴塔，追回被偷走的香蕉。", Vector2(114, 309), 29)
 	Style.button(page, "开始战役", Rect2(111, 421, 302, 70), "green").pressed.connect(_level_select)
 	DailyPage.entry_on(page, Rect2(429, 421, 222, 70)).pressed.connect(_daily)
+	Style.button(page, "音量设置", Rect2(111, 510, 150, 52)).pressed.connect(_audio_settings.bind(page))
+
+
+func _audio_settings(page: Control) -> void:
+	var card := Style.popup(page, Vector2(446, 334))
+	Style.label(card, "音量设置", Vector2(39, 25), 36)
+	AudioSettings.mount(card, Vector2(38, 101))
+	Style.button(card, "返回", Rect2(38, 242, 370, 56), "green").pressed.connect(card.get_parent().queue_free)
 
 
 func _daily() -> void:

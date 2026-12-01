@@ -22,6 +22,7 @@ func _check(ok: bool, message: String) -> void:
 func _run() -> void:
 	for kind: String in Data.TOWERS:
 		_check_attack(kind)
+	await create_timer(.10).timeout
 	print("Projectile motion: %d checks, %d failures" % [checks, failures])
 	quit(int(failures > 0))
 

@@ -42,21 +42,21 @@ func _ready() -> void:
 	Style.box(self, Rect2(10, 12, 226, 155), Color("#a66e3c"), 12, Style.EDGE)
 	heading = Style.label(self, battle.level.name, Vector2(23, 24), 25)
 	detail = Style.label(self, "选择猴塔，再点空格", Vector2(23, 66), 16)
-	upgrade_button = Style.button(self, "升级", Rect2(18, 103, 101, 54))
+	upgrade_button = Style.button(self, "升级", Rect2(18, 103, 101, 54), "", false)
 	upgrade_button.add_theme_font_size_override("font_size", 17)
 	upgrade_button.pressed.connect(func() -> void: upgrade_requested.emit())
-	sell_button = Style.button(self, "出售", Rect2(126, 103, 101, 54))
+	sell_button = Style.button(self, "出售", Rect2(126, 103, 101, 54), "", false)
 	sell_button.add_theme_font_size_override("font_size", 17)
 	sell_button.tooltip_text = "返还建造和升级花费的 70%"
 	sell_button.pressed.connect(func() -> void: sell_requested.emit())
 	for index in Data.TOWERS.size():
 		_add_card(index)
 	tally = Style.label(self, "", Vector2(20, 525), 18)
-	action = Style.button(self, "开始守园", Rect2(13, 585, 108, 64), "green")
+	action = Style.button(self, "开始守园", Rect2(13, 585, 108, 64), "green", false)
 	action.add_theme_font_size_override("font_size", 17)
 	action.pressed.connect(func() -> void: action_requested.emit())
 	for value in [1, 2]:
-		var speed := Style.button(self, "%d×" % value, Rect2(128 + 55 * (value - 1), 585, 50, 64))
+		var speed := Style.button(self, "%d×" % value, Rect2(128 + 55 * (value - 1), 585, 50, 64), "", false)
 		speed.tooltip_text = "%d 倍速" % value
 		speed.toggle_mode = true
 		speed.add_theme_font_size_override("font_size", 19)
@@ -117,7 +117,8 @@ func refresh(kind: String, index: int) -> void:
 		detail.text = stats.detail
 		upgrade_button.show()
 		upgrade_button.text = "已升级" if tower.upgraded else "升级 %d" % int(stats.upgrade)
-		upgrade_button.disabled = tower.upgraded or battle.coins < stats.upgrade or battle.over
+		upgrade_button.disabled = tower.upgraded or battle.over
+		upgrade_button.modulate = Color("#e7bb98") if battle.coins < stats.upgrade else Color.WHITE
 		sell_button.show()
 		sell_button.disabled = battle.over
 		sell_button.text = "出售 +%d" % battle.sell_price(index)

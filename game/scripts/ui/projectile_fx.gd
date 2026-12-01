@@ -1,5 +1,7 @@
 extends RefCounted
 
+signal landed(kind: String, at: Vector2, slot: int)
+
 const Studio := preload("res://scripts/ui/cast_studio.gd")
 const Animal := preload("res://scripts/battle/animal.gd")
 const MODELS := {
@@ -55,6 +57,7 @@ func play(kind: String, origin: Vector2, attack: Dictionary, slot: int, now: flo
 				span = clampf(at.distance_to(current.position) / 1050.0, .095, .14)
 			var hop := _launch(kind, at, current, now, span)
 			hop.previous = previous
+			hop.slot = slot
 			now = hop.arrives()
 			arrivals[current] = now
 			previous = current
@@ -105,14 +108,16 @@ func staff_in_motion(slot: int, now: float) -> bool:
 
 
 func advance(now: float) -> void:
+	for shot in flights:
+		if now >= shot.arrives() and shot.landing == Vector2.INF:
+			shot.landing = shot.target.position
+			landed.emit(shot.kind, shot.landing, shot.slot)
 	for i in range(flights.size() - 1, -1, -1):
 		var shot := flights[i]
 		if now >= shot.arrives() + AFTER:
 			if shot.model:
 				shot.model.queue_free()
 			flights.remove_at(i)
-		elif now >= shot.arrives() and shot.landing == Vector2.INF:
-			shot.landing = shot.target.position
 
 
 func sync(stage: SubViewport, ground: Callable, now: float) -> void:

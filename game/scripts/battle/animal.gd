@@ -36,5 +36,11 @@ func apply_slow(amount: float) -> void:
 	slow_left = 2.0
 
 
+func take_bananas(stock: int) -> int:
+	returning = true
+	carrying = mini(stock, stats.carry)
+	return carrying
+
+
 func damage(amount: int, pierce := false) -> void:
 	health = maxi(0, health - (amount if pierce else maxi(1, amount - int(stats.armor))))

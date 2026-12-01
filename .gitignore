@@ -13,7 +13,8 @@ export_credentials.cfg
 
 # Local course materials
 /example/
-/猴子塔防Codex开发提示词手册.docx
-/上机习题.pptx
+/exampe/
+/*提示词手册*.docx
+/*.pptx
 /docs/*.docx
-/docs/第一阶段界面流程素材.zip
+/docs/*.zip
