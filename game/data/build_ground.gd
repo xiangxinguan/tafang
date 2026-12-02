@@ -7,18 +7,19 @@ const HALF := Vector2(CELL, CELL) * 0.5
 const FOOTPRINT := CELL * 0.5
 const GROVES := [Vector2(76,67), Vector2(361,63), Vector2(626,70), Vector2(893,75),
 	Vector2(145,462), Vector2(434,468), Vector2(743,472), Vector2(890,458)]
+const GROVE_CHANGES := {4: {4: Vector2(145, 488)}, 5: {2: Vector2(650, 56)}}
 const STREAM := [Vector2(39,412), Vector2(205,393), Vector2(325,429), Vector2(462,401),
 	Vector2(575,437), Vector2(717,413), Vector2(929,427)]
 const ROCKS := [Vector2(110,73), Vector2(552,90), Vector2(439,397), Vector2(865,353)]
 const RIVER := [Vector2(432, 6), Vector2(450, 103), Vector2(483, 235), Vector2(543, 400), Vector2(575, 530)]
 const PONDS := {
-	5: [Vector2(715, 145), Vector2(119, 75)],
+	5: [Vector2(704, 247), Vector2(137, 84)],
 	6: [Vector2(282, 403), Vector2(125, 70)],
 }
 const RAVINE_ROCKS := {
 	4: [Vector2(132, 93), Vector2(815, 397)],
-	5: [Vector2(110, 103), Vector2(402, 417), Vector2(819, 406)],
-	6: [Vector2(115, 421), Vector2(551, 404), Vector2(865, 406)],
+	5: [Vector2(110, 103), Vector2(402, 465), Vector2(801, 445)],
+	6: [Vector2(115, 421), Vector2(449, 304), Vector2(604, 216), Vector2(865, 406)],
 }
 
 # Only buildable cells appear here. Their values are tower IDs, or -1 for vacant.
@@ -86,14 +87,18 @@ static func near_line(point: Vector2, line: Array, clearance: float) -> bool:
 	return false
 
 
+static func grove(level_id: int, index: int) -> Vector2:
+	return GROVE_CHANGES.get(level_id, {}).get(index, GROVES[index])
+
+
 static func allows(level_id: int, route: Array, point: Vector2) -> bool:
 	if near_line(point, route, 32.0 + FOOTPRINT):
 		return false
 	for place: Vector2 in [route.front(), route.back()]:
 		if Rect2(place - Vector2(35,39), Vector2(70,78)).grow(FOOTPRINT).has_point(point):
 			return false
-	for grove: Vector2 in GROVES:
-		if ((point - grove) / Vector2(69, 48)).length_squared() < 1.0:
+	for i in GROVES.size():
+		if ((point - grove(level_id, i)) / Vector2(69, 48)).length_squared() < 1.0:
 			return false
 	if level_id == 2 and near_line(point, STREAM, 25.0 + FOOTPRINT):
 		return false

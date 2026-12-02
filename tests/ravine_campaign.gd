@@ -5,6 +5,7 @@ const Battle := preload("res://scripts/battle/orchard_battle.gd")
 const Animal := preload("res://scripts/battle/animal.gd")
 const Fire := preload("res://scripts/battle/tower_fire.gd")
 const Save := preload("res://scripts/save/campaign_save.gd")
+const Route := preload("res://data/battle_route.gd")
 
 class TestSave extends Save:
 	func _write() -> void:
@@ -36,7 +37,8 @@ func run() -> void:
 		for row: Array in battle.level.waves:
 			count += Data.wave_order(row).size()
 		check(count == [126, 165, 185][id - 4], "wave population")
-		check(is_equal_approx(battle.curve.get_baked_length(), battle.level.length * Data.GRID), "route length")
+		var path := Route.rounded(PackedVector2Array(battle.level.route))
+		check(absf(battle.curve.get_baked_length() - Route.length(path)) < 2.0, "route length")
 		var kind: String = Data.TOWERS[id - 1]
 		check(battle.can_build(kind), "new tower available in its own level")
 		var won := play(battle)

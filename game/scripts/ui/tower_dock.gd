@@ -32,7 +32,11 @@ var action: Button
 var speed_buttons: Array[Button] = []
 var heading: Label
 var detail: Label
+var note: Label
 var tally: Label
+var _hovered := ""
+var _placing := ""
+var _selection := -1
 
 
 func _ready() -> void:
@@ -41,7 +45,12 @@ func _ready() -> void:
 		Style.box(self, Rect2(9, 43 + index * 88, 228, 2), Color("#693f275b"))
 	Style.box(self, Rect2(10, 12, 226, 155), Color("#a66e3c"), 12, Style.EDGE)
 	heading = Style.label(self, battle.level.name, Vector2(23, 24), 25)
-	detail = Style.label(self, "选择猴塔，再点空格", Vector2(23, 66), 16)
+	detail = Style.label(self, "", Vector2(23, 63), 17)
+	detail.size.x = 199
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note = Style.label(self, "", Vector2(23, 116), 15, Color("#ffe2ad"))
+	note.size.x = 199
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	upgrade_button = Style.button(self, "升级", Rect2(18, 103, 101, 54), "", false)
 	upgrade_button.add_theme_font_size_override("font_size", 17)
 	upgrade_button.pressed.connect(func() -> void: upgrade_requested.emit())
@@ -71,6 +80,8 @@ func _add_card(index: int) -> void:
 	var pos := Vector2(12 + (index % 2) * 113, 179 + floori(index / 2.0) * 111)
 	var card := Style.button(self, "", Rect2(pos, Vector2(109, 104)))
 	card.pressed.connect(func() -> void: pick.emit(kind))
+	card.mouse_entered.connect(_preview_card.bind(kind))
+	card.mouse_exited.connect(_preview_card.bind(""))
 	var portrait := Portrait.new()
 	portrait.position = Vector2(53, 30)
 	portrait.kind = kind
@@ -89,6 +100,8 @@ func _center_label(card: Button, title: String, y: int, px: int) -> Label:
 
 
 func refresh(kind: String, index: int) -> void:
+	_placing = kind
+	_selection = index
 	for key: String in cards:
 		var card: Button = cards[key]
 		var label: Label = prices[key]
@@ -106,22 +119,7 @@ func refresh(kind: String, index: int) -> void:
 			var cost: int = Data.MONKEYS[key].cost
 			label.text = "%d 币" % cost
 			label.add_theme_color_override("font_color", Color("#ae382c") if battle.coins < cost else Style.INK)
-	heading.text = battle.level.name
-	detail.text = "选择猴塔，再点空格" if kind == "" else ("点亮起的格子放置" if battle.can_build(kind) else "椰壳币不足")
-	upgrade_button.hide()
-	sell_button.hide()
-	if battle.towers.has(index):
-		var tower: Dictionary = battle.towers[index]
-		var stats: Dictionary = Data.MONKEYS[tower.kind]
-		heading.text = stats.name
-		detail.text = stats.detail
-		upgrade_button.show()
-		upgrade_button.text = "已升级" if tower.upgraded else "升级 %d" % int(stats.upgrade)
-		upgrade_button.disabled = tower.upgraded or battle.over
-		upgrade_button.modulate = Color("#e7bb98") if battle.coins < stats.upgrade else Color.WHITE
-		sell_button.show()
-		sell_button.disabled = battle.over
-		sell_button.text = "出售 +%d" % battle.sell_price(index)
+	_show_summary()
 	action.disabled = battle.over or battle.active
 	action.text = "守园中" if battle.active else "开始守园"
 	if battle.countdown > 0:
@@ -132,3 +130,42 @@ func refresh(kind: String, index: int) -> void:
 		speed_buttons[i].set_pressed_no_signal(battle.speed == i + 1)
 		speed_buttons[i].disabled = battle.over
 	tally.text = "已失窃 %d 串   ·   追回 %d 串" % [battle.escaped, battle.recovered]
+
+
+func _preview_card(kind: String) -> void:
+	_hovered = kind
+	_show_summary()
+
+
+func _show_summary() -> void:
+	var preview := _hovered if not _hovered.is_empty() else _placing
+	var placed := preview.is_empty() and battle.towers.has(_selection)
+	upgrade_button.visible = placed
+	sell_button.visible = placed
+	note.text = ""
+	if not preview.is_empty():
+		var stats: Dictionary = Data.MONKEYS[preview]
+		heading.text = stats.name
+		detail.text = stats.intro
+		if battle.level_id < int(stats.level):
+			note.text = "第 %d 关开放" % int(stats.level)
+		elif preview == "king" and battle.king_built:
+			note.text = "每局限建一座"
+		elif preview == _placing:
+			note.text = "点高亮方格放置" if battle.can_build(preview) else "椰壳币不足"
+		else:
+			note.text = stats.detail
+		return
+	if not placed:
+		heading.text = battle.level.name
+		detail.text = "选择猴塔，再点空格"
+		return
+	var tower: Dictionary = battle.towers[_selection]
+	var stats: Dictionary = Data.MONKEYS[tower.kind]
+	heading.text = stats.name
+	detail.text = stats.detail
+	upgrade_button.text = "已升级" if tower.upgraded else "升级 %d" % int(stats.upgrade)
+	upgrade_button.disabled = tower.upgraded or battle.over
+	upgrade_button.modulate = Color("#e7bb98") if battle.coins < stats.upgrade else Color.WHITE
+	sell_button.disabled = battle.over
+	sell_button.text = "出售 +%d" % battle.sell_price(_selection)

@@ -17,6 +17,8 @@ const DailyConfig := preload("res://scripts/services/daily_config.gd")
 const DailyScores := preload("res://scripts/save/daily_scores.gd")
 const Pause := preload("res://scripts/ui/battle_pause.gd")
 const Mix := preload("res://scripts/audio/audio_manager.gd")
+const MAP_TONES := [Color("#435637"), Color("#2e5649"), Color("#504d39"),
+	Color("#28534b"), Color("#3c5351"), Color("#263850")]
 
 class HudIcon extends Node2D:
 	var kind: String
@@ -48,7 +50,7 @@ var banana_pulse: Tween
 func _ready() -> void:
 	battle.setup(level_id, snapshot, DailyConfig.battle_level(challenge))
 	add_child(battle)
-	Style.box(self, Rect2(0, 0, 1280, 720), Color("#577a45"))
+	_field_frame()
 	_create_hud()
 	var map := Control.new()
 	map.position = Vector2(24, 88)
@@ -79,6 +81,22 @@ func _ready() -> void:
 	battle.settled.connect(_result)
 	board.fx.delivered.connect(_pulse_bananas)
 	_refresh()
+
+
+func _field_frame() -> void:
+	var palette := Gradient.new()
+	var tone: Color = MAP_TONES[level_id - 1]
+	palette.colors = PackedColorArray([tone, tone.darkened(0.55)])
+	var backdrop := GradientTexture2D.new()
+	backdrop.gradient = palette
+	backdrop.fill_from = Vector2(0.31, 0.03)
+	backdrop.fill_to = Vector2(0.78, 0.91)
+	var matte := TextureRect.new()
+	matte.texture = backdrop
+	matte.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	matte.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(matte)
+	Style.box(self, Rect2(17, 81, 982, 552), Color("#1c241c"), 7, tone.lightened(0.23), 7)
 
 
 func _create_hud() -> void:

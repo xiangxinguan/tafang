@@ -19,6 +19,7 @@ const Animal := preload("res://scripts/battle/animal.gd")
 const Aim := preload("res://scripts/battle/tower_fire.gd")
 const Wave := preload("res://scripts/battle/wave_queue.gd")
 const Ground := preload("res://data/build_ground.gd")
+const Route := preload("res://data/battle_route.gd")
 const BETWEEN_WAVES := 3.0
 const SELL_FRACTION := 0.70
 
@@ -53,14 +54,16 @@ func setup(id: int, snapshot: Dictionary, challenge_level: Dictionary = {}) -> v
 	wave = snapshot.get("wave", 0)
 	king_built = snapshot.get("king_built", false)
 	towers = snapshot.get("towers", {}).duplicate(true)
-	ground.setup(id, level.route)
+	var path := Route.rounded(PackedVector2Array(level.route))
+	ground.setup(id, Array(path))
 	for unplaced in ground.restore(towers, level.slots):
 		coins += Data.tower_investment(towers[unplaced])
 		towers.erase(unplaced)
 	for key: int in towers:
 		_next_id = maxi(_next_id, key + 1)
 	curve = Curve2D.new()
-	for point: Vector2 in level.route:
+	curve.bake_interval = 2.0
+	for point in path:
 		curve.add_point(point)
 	_length = curve.get_baked_length()
 	set_physics_process(false)
@@ -165,6 +168,8 @@ func _physics_process(delta: float) -> void:
 			wave_phase.emit(WaveEvent.TICK)
 			changed.emit()
 		return
+	for animal in animals:
+		animal.previous_distance = animal.distance
 	for step in speed:
 		if active:
 			_step(delta)

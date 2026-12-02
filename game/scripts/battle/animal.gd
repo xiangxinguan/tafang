@@ -5,6 +5,7 @@ const Data := preload("res://data/campaign.gd")
 var kind: String
 var stats: Dictionary
 var distance := 0.0
+var previous_distance := 0.0
 var health: int
 var returning := false
 var carrying := 0

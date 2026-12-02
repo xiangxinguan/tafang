@@ -68,5 +68,6 @@ def loop(samples, overlap):
 def write(path, samples, peak):
     pcm = np.rint(samples * (peak * 32767 / np.max(np.abs(samples)))).astype("<i2")
     with wave.open(str(path), "wb") as output:
-        output.setparams((1, 2, RATE, len(pcm), "NONE", "not compressed"))
+        channels = 1 if pcm.ndim == 1 else pcm.shape[1]
+        output.setparams((channels, 2, RATE, len(pcm), "NONE", "not compressed"))
         output.writeframes(pcm.tobytes())

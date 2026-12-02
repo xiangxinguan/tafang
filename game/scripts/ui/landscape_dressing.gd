@@ -2,6 +2,7 @@ extends Node2D
 
 const Ground := preload("res://data/build_ground.gd")
 const Atlas := preload("res://assets/landscape/scenery_atlas.png")
+const Landmarks := preload("res://assets/landscape/landmark_atlas.png")
 
 const GOLD_BAMBOO := Rect2(20, 12, 473, 452)
 const JADE_BAMBOO := Rect2(515, 12, 490, 457)
@@ -9,6 +10,14 @@ const BLUE_BAMBOO := Rect2(1031, 12, 490, 456)
 const BOULDERS := Rect2(4, 534, 469, 444)
 const GATE := Rect2(510, 506, 509, 472)
 const BARN := Rect2(1040, 500, 489, 480)
+const THEMES := [
+	[1, Rect2(48, 39, 444, 436), Vector2(108, 94), Color("#fff3d7")],
+	[4, Rect2(540, 60, 450, 409), Vector2(100, 78), Color("#dcf4e9")],
+	[2, Rect2(1030, 65, 469, 405), Vector2(121, 91), Color("#f4e7c9")],
+	[5, Rect2(35, 540, 450, 454), Vector2(98, 92), Color("#f1e9cb")],
+	[2, Rect2(530, 542, 463, 446), Vector2(114, 82), Color("#ddebe4")],
+	[5, Rect2(1036, 535, 451, 453), Vector2(106, 93), Color("#ced4e9")],
+]
 
 var level_id: int
 var route: PackedVector2Array
@@ -24,9 +33,14 @@ func _draw() -> void:
 	_verge(random)
 	_water_plants(random)
 	if level_id == 4:
-		_bridge()
-	for at: Vector2 in Ground.GROVES:
-		_grove(at, random)
+		_bridges()
+	var theme: Array = THEMES[level_id - 1]
+	for i in Ground.GROVES.size():
+		var at := Ground.grove(level_id, i)
+		if i == int(theme[0]):
+			_theme_prop(at, theme)
+		else:
+			_grove(at, random)
 	var rocks: Array = Ground.ROCKS if level_id == 3 else Ground.RAVINE_ROCKS.get(level_id, [])
 	for at: Vector2 in rocks:
 		_rock(at, random)
@@ -35,10 +49,10 @@ func _draw() -> void:
 		_fireflies(random)
 
 
-func _paint_prop(source: Rect2, at: Vector2, size: Vector2, tint: Color, flip := false) -> void:
+func _paint_prop(source: Rect2, at: Vector2, size: Vector2, tint: Color, flip := false, atlas := Atlas) -> void:
 	var destination := Rect2(Vector2(-size.x / 2.0, -size.y), size)
 	draw_set_transform(at, 0.0, Vector2(-1 if flip else 1, 1))
-	draw_texture_rect_region(Atlas, destination, source, tint)
+	draw_texture_rect_region(atlas, destination, source, tint)
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -69,11 +83,24 @@ func _grove(at: Vector2, random: RandomNumberGenerator) -> void:
 		6:
 			atlas = BLUE_BAMBOO
 			tint = Color("#adbce7")
-	var width := random.randf_range(105.0, 141.0)
-	var height := random.randf_range(72.0, 90.0)
+	var width := random.randf_range(84.0, 138.0)
+	var height := width * random.randf_range(0.63, 0.74)
 	var base := at + Vector2(random.randf_range(-6.0, 6.0), 24)
-	_shadow(base + Vector2(2, -6), width * 0.42)
+	_shadow(base + Vector2(10, 0), width * 0.48, 0.51)
+	if width < 115.0:
+		_paint_prop(atlas, base + Vector2(28, -9), Vector2(44, 39), tint.darkened(0.21), true)
 	_paint_prop(atlas, base, Vector2(width, height), tint, random.randf() > 0.5)
+
+
+func _theme_prop(at: Vector2, theme: Array) -> void:
+	var base := at + Vector2(0, 26)
+	var size: Vector2 = theme[2]
+	_shadow(base + Vector2(8, -5), size.x * 0.48, 0.52)
+	if level_id == 6:
+		_glow(base + Vector2(22, -30), 50.0)
+	_paint_prop(theme[1], base, size, theme[3], false, Landmarks)
+	if level_id == 6:
+		_glow(base + Vector2(30, -40), 18.0)
 
 
 func _verge(random: RandomNumberGenerator) -> void:
@@ -169,26 +196,46 @@ func _reeds(at: Vector2, random: RandomNumberGenerator) -> void:
 			Color("#98af61").lerp(Color("#354f3b"), random.randf_range(0.12, 0.73)))
 
 
-func _bridge() -> void:
-	# Existing bridge centerline is the horizontal road segment at y = 121.
-	var deck := Rect2(402, 98, 110, 46)
+func _bridges() -> void:
+	for i in range(1, route.size()):
+		var a := route[i - 1]
+		var b := route[i]
+		var direction := a.direction_to(b)
+		for j in range(1, Ground.RIVER.size()):
+			var bank_start: Vector2 = Ground.RIVER[j - 1]
+			var bank_end: Vector2 = Ground.RIVER[j]
+			var at: Variant = Geometry2D.segment_intersects_segment(a, b, bank_start, bank_end)
+			if at is Vector2:
+				var slope := absf(direction.cross(bank_start.direction_to(bank_end)))
+				_bridge(at, direction.angle(), 112.0 / maxf(0.6, slope))
+
+
+func _bridge(at: Vector2, angle: float, width: float) -> void:
+	draw_set_transform(at, angle)
+	var deck := Rect2(-width * 0.5, -28, width, 56)
 	draw_style_box(_deck_shadow(), deck.grow(3))
-	for i in 13:
-		var x := deck.position.x + i * 8.4
-		var plank := Rect2(x, deck.position.y, 8.1, deck.size.y)
+	var planks := roundi(width / 8.4)
+	var step := width / planks
+	for i in planks:
+		var x := deck.position.x + i * step
+		var plank := Rect2(x, deck.position.y, step - 0.35, deck.size.y)
 		var pigment := Color("#bd9052").lerp(Color("#87633f"), fmod(i * 0.64, 1))
 		draw_rect(plank, pigment)
-		draw_line(plank.position + Vector2(1, 1), plank.position + Vector2(1, 43),
+		draw_line(plank.position + Vector2(1, 1), plank.position + Vector2(1, 55),
 			pigment.lightened(0.33), 1, true)
-		draw_line(plank.position + Vector2(5, 9), plank.position + Vector2(4, 32),
+		draw_line(plank.position + Vector2(5, 9), plank.position + Vector2(4, 45),
 			Color("#613e2b68"), 0.9, true)
-	for y in [97.5, 145.5]:
-		draw_line(Vector2(399, y + 2), Vector2(516, y + 2), Color("#2631259e"), 7, true)
-		draw_line(Vector2(399, y), Vector2(514, y), Color("#99623b"), 5.5, true)
-		draw_line(Vector2(399, y - 1.4), Vector2(514, y - 1.4), Color("#dbb884"), 1.4, true)
-		for x in [400, 439, 477, 511]:
+	for y in [-28.0, 28.0]:
+		var start := Vector2(deck.position.x - 3, y)
+		var end := Vector2(deck.end.x + 3, y)
+		draw_line(start + Vector2(0, 2), end + Vector2(0, 2), Color("#2631259e"), 7, true)
+		draw_line(start, end, Color("#99623b"), 5.5, true)
+		draw_line(start - Vector2(0, 1.4), end - Vector2(0, 1.4), Color("#dbb884"), 1.4, true)
+		for i in 4:
+			var x := lerpf(deck.position.x, deck.end.x, float(i) / 3)
 			draw_circle(Vector2(x, y), 4.1, Color("#614632"), true, -1, true)
 			draw_circle(Vector2(x - 0.5, y - 1), 2.6, Color("#dbb786"), true, -1, true)
+	draw_set_transform(Vector2.ZERO)
 
 
 func _deck_shadow() -> StyleBoxFlat:

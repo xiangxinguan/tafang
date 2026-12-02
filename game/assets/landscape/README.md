@@ -2,6 +2,23 @@
 
 `ground_atlas.png` 和 `scenery_atlas.png` 由内置 ImageGen 生成。地表图集从左到右、从上到下对应第 1 至第 6 关。场景图集的六个区域由 `landscape_dressing.gd` 按原地形坐标绘制。场景图集保留透明通道。
 
+## 高清底图
+
+`maps/level_1.webp` 到 `maps/level_6.webp` 是 1936 × 1072 的关卡底图。场景、道路和水岸烘焙为一张带 Mipmap 的纹理，战役预览和每日守园共用。方格、3D 角色、投射物和效果仍在战斗中实时绘制。
+
+修改路线、地表着色器或静态景物后，在仓库根目录用 Godot 图形版再次烘焙。首次制作时先在编辑器导入源图集，烘焙后再次导入底图。
+
+```powershell
+& $godot --path game --script (Resolve-Path 'tools/landscape/bake.gd')
+& $godot --headless --path game --import
+```
+
+## 地标图集提示词
+
+`landmark_atlas.png` 由内置 ImageGen 生成。六个区域从左到右、从上到下对应六关。图集入库时收敛了背景的半透明晕边，保留对象的透明边缘。
+
+Produce ONE transparent PNG sprite atlas for use as real art in an original 2.5D monkey tower-defense game. Landscape 3:2, strictly 3 equal columns and 2 equal rows with each prop centered and 12% transparent padding on every side. Six completely disconnected isolated vegetation/landscape landmarks, transparent around them, no tile background or borders. Upper left: low warm bamboo pavilion with a rust brown shingled roof and little red tassels, a small cluster of bamboo at its feet. Upper middle: stack of smooth gray river stones beside blue iris blossoms and arching green reeds. Upper right: an old moss-covered angular standing stone arch with muted ochre shrubs and exposed rocks at its base. Lower left: rustic dark-wood lookout deck with timber bannister on a small cluster of weathered terracotta cliff rocks and ferns. Lower middle: pale weeping branch of a small willow, lavender flowers and gray-white stones together. Lower right: tiny dark wooden peaked roof shrine with a prominent warm golden paper lantern hanging from one side, umber rocks and dark evergreen shrub at the base. Slight overhead orthographic camera about 55 degrees looking down so roof shapes are visible, no oblique isometric twist, consistent top-left light. Original hand-painted, professionally art directed animated forest game, clean readable silhouettes, deliberate large value shapes, crisp edges with small brush texture, moderately saturated and grounded, no outlines, no typography, no characters, no bright illustration background, no large drop shadows outside props. Every landmark must fit its own cell. Exceptional production delivery at in-game size 100 pixels.
+
 ## 地表图集提示词
 
 Use case: stylized-concept. Create ONE raster material swatch atlas for a polished Chinese bamboo forest tower defense game. Strict 3 columns by 2 rows equal regular rectangular cells filling the full image, no margin or borders and absolutely no lettering. Landscape 3:2 aspect ratio. Each cell is a different orthographic top-down clean ground albedo, very finely detailed hand-painted game terrain surface only, softly layered with tiny blades, moss, subtle leaf litter, fern tips and mottled earth, even exposure and no large objects. Cell order: top-left golden yellow-green park grass with a few fine bamboo leaves; top-middle bright jade green damp streamside grass with tiny speckles; top-right muted olive grass mixed with moss and a very fine gravel layer; bottom-left rich deep jade ravine grass with darker flecks; bottom-middle desaturated cool pale sage, moist fern grass and grey-green moss; bottom-right dusky blue spruce tinted moonlit grass with cool purple leaf litter. No paths, no water, no terrain rocks larger than tiny pebbles, no scenery, no shadows from objects, no trees, no characters, no structures, no text, no border, no gaps. Use exactly the full-bleed equal 3 by 2 grid with clean straight boundaries between all six swatches. Each swatch is a detailed material sample for repeated blending, devoid of focal features, photographed from directly above with depth texture and stylized hand-painted pigment.

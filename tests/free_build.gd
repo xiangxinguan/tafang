@@ -5,6 +5,11 @@ const Campaign := preload("res://data/campaign.gd")
 const Save := preload("res://scripts/save/campaign_save.gd")
 const Ground := preload("res://data/build_ground.gd")
 const Main := preload("res://scenes/main.tscn")
+const DEFENSE_SPOTS := [
+	[Vector2(412,268), Vector2(604,268), Vector2(364,268), Vector2(700,316), Vector2(556,268), Vector2(460,268)],
+	[Vector2(460,220), Vector2(700,268), Vector2(268,316), Vector2(412,220), Vector2(508,220), Vector2(556,220)],
+	[Vector2(508,220), Vector2(172,268), Vector2(556,268), Vector2(268,76), Vector2(508,316), Vector2(460,76)],
+]
 
 class TestSave extends Save:
 	func _write() -> void:
@@ -32,11 +37,15 @@ func button(page: Node, title: String) -> Button:
 	return null
 
 
-func click(point: Vector2) -> void:
+func move_pointer(point: Vector2) -> void:
 	var motion := InputEventMouseMotion.new()
 	motion.position = point
 	motion.global_position = point
 	root.push_input(motion, true)
+
+
+func click(point: Vector2) -> void:
+	move_pointer(point)
 	for pressed in [true, false]:
 		var event := InputEventMouseButton.new()
 		event.button_index = MOUSE_BUTTON_LEFT
@@ -72,9 +81,23 @@ func test_input() -> void:
 	if screen.get("battle") == null:
 		app.free()
 		return
-	click(screen.dock.cards.dart.get_global_rect().get_center())
-	var at := Vector2(217, 235)
-	click(Vector2(24,88) + Vector2(216,135))
+	var dart_card: Vector2 = screen.dock.cards.dart.get_global_rect().get_center()
+	move_pointer(dart_card)
+	check(screen.dock.heading.text == Campaign.MONKEYS.dart.name
+		and screen.dock.detail.text == Campaign.MONKEYS.dart.intro
+		and screen.dock.note.text == Campaign.MONKEYS.dart.detail
+		and not screen.board.building, "hover describes a tower without entering placement")
+	move_pointer(screen.dock.cards.king.get_global_rect().get_center())
+	check(screen.dock.detail.text == Campaign.MONKEYS.king.intro
+		and screen.dock.note.text == "第 6 关开放", "locked card previews its ability and unlock level")
+	move_pointer(Vector2(570, 60))
+	check(screen.dock.heading.text == screen.battle.level.name, "leaving the card restores the level title")
+	click(dart_card)
+	var at := Vector2(220, 316)
+	move_pointer(Vector2(24, 88) + at)
+	check(screen.board.building and screen.dock.detail.text == Campaign.MONKEYS.dart.intro
+		and screen.dock.note.text == "点高亮方格放置", "selected ability remains while aiming to place")
+	click(Vector2(24,88) + Vector2(447,190))
 	check(screen.battle.towers.is_empty() and screen.battle.coins == 180, "road rejects without cost")
 	click(Vector2(24,88) + at)
 	var id: int = screen.battle.tower_at(at)
@@ -86,6 +109,13 @@ func test_input() -> void:
 	check(screen.battle.towers[id].position.is_equal_approx(snapped), "tower snaps to square center")
 	check(screen.battle.tower_at(at + Vector2(10, 8)) == id, "click inside same square finds tower")
 	click(Vector2(24,88) + at - Vector2(0,31))
+	move_pointer(screen.dock.cards.coconut.get_global_rect().get_center())
+	check(screen.dock.detail.text == Campaign.MONKEYS.coconut.intro
+		and not screen.dock.upgrade_button.visible, "another card temporarily previews its own ability")
+	move_pointer(Vector2(570, 60))
+	check(screen.dock.detail.text == Campaign.MONKEYS.dart.detail
+		and screen.dock.upgrade_button.visible and screen.dock.sell_button.visible,
+		"leaving the card restores the selected tower controls")
 	click(screen.dock.upgrade_button.get_global_rect().get_center())
 	check(screen.battle.towers[id].upgraded and screen.battle.coins == 50, "select visible monkey and upgrade")
 	click(screen.dock.speed_buttons[1].get_global_rect().get_center())
@@ -129,10 +159,10 @@ func test_placement_and_save() -> void:
 	var legacy: Vector2 = battle.towers[4].position
 	check(battle.ground.cells.has(legacy) and battle.ground.cells[legacy] == 4
 		and legacy == Ground.center(legacy), "legacy tower relocates onto a square")
-	for at in [Vector2(44,317), Vector2(285,317), Vector2(361,63),
+	for at in [battle.level.route[0], battle.level.route[3], Vector2(361,63),
 			legacy + Vector2(10,10)]:
 		check(battle.build_tower(at, "dart") == -1, "blocked ground " + str(at))
-	var point := Vector2(499.25,270.75)
+	var point := Vector2(499.25,222.75)
 	var snapped := Ground.center(point)
 	var id := battle.build_tower(point,"net")
 	check(id == 5 and battle.coins == 320 and battle.towers[id].position == snapped,
@@ -161,6 +191,17 @@ func test_placement_and_save() -> void:
 	battle.setup(3,{})
 	check(not battle.space_free(Vector2(865,353)), "stone rejects tower")
 	battle.free()
+	battle = Battle.new()
+	root.add_child(battle)
+	var former_tile := Vector2(412, 172)
+	var unchanged_tile := Vector2(220, 316)
+	battle.setup(1, {"coins": 97, "wave": 2, "towers": {
+		8: {"kind": "dart", "position": former_tile, "upgraded": true, "cooldown": 0.0},
+		9: {"kind": "dart", "position": unchanged_tile, "upgraded": false, "cooldown": 0.0}}})
+	check(battle.towers[8].position != former_tile and battle.tower_at(battle.towers[8].position) == 8
+		and battle.tower_at(unchanged_tile) == 9 and battle.towers[8].upgraded
+		and battle.wave == 2 and battle.coins == 97, "old grid save moves a tower off the new road")
+	battle.free()
 
 
 func simulation(level: int, defend: bool, speed: int) -> void:
@@ -179,8 +220,7 @@ func simulation(level: int, defend: bool, speed: int) -> void:
 			previous = battle.wave
 			transitions += 1
 			if defend:
-				for i in [1,2,0,3,4,5]:
-					var at: Vector2 = battle.level.slots[i] + Vector2(2.25,1.75)
+				for at: Vector2 in DEFENSE_SPOTS[level - 1]:
 					var id := battle.tower_at(at)
 					if id == -1:
 						id = battle.build_tower(at,"dart")

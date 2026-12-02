@@ -1,24 +1,35 @@
 # 猴子塔防音频清单
 
-素材位于 [game/assets/audio](../game/assets/audio)。在仓库根目录运行 `python -B tools/audio/build.py`，用 NumPy 和本机 FFmpeg 复建 41 个 44.1 kHz、16 位单声道 WAV 和 8 个已启用循环的 Ogg Vorbis。
+素材位于 [game/assets/audio](../game/assets/audio)。在仓库根目录运行 `python -B tools/audio/build.py`，用 NumPy 和本机 FFmpeg 复建 41 个单声道 WAV 和 14 个循环 Ogg Vorbis。新增的七首旋律配乐为 44.1 kHz 立体声。给命令加 `--music-only` 可只生成七首配乐。
 
 ## 默认混音
 
 | Godot 总线 | 默认音量 | 播放内容 |
 | --- | ---: | --- |
 | Master | −3 dB | 立体声总输出 |
-| Music | −9 dB | 首页音乐与黑熊低鼓，原速播放 |
+| Music | −9 dB | 关外主题、六关配乐和黑熊低鼓，原速播放 |
 | Ambience | −11 dB | 六关环境，原速播放 |
 | Combat | −3 dB | 地图定位攻防声、动物声和香蕉事件，经软限幅 |
 | UI | −7 dB | 菜单、交易、波次、倍速和结算 |
 
-音效滑块同时调节 Combat 和 UI。黑熊低鼓在进场重步后淡入，离场后淡出。战场暂停时冻结环境、战斗音效和低鼓，暂停菜单保留 UI 声。
+音效滑块同时调节 Combat 和 UI。首页、选关和每日守园大厅共用一首曲子，切换页面时继续播放。进入关卡时对应配乐渐入，每日守园实战使用所在地图的配乐。黑熊进场时压低关卡配乐并淡入低鼓，离场后恢复。战场暂停时冻结配乐、环境和战斗音效，暂停菜单保留 UI 声。
 
-## 循环音轨
+## 背景音乐
+
+| 场景 | 文件名（.ogg） | 编曲 |
+| --- | --- | --- |
+| 首页、选关、每日守园大厅 | `home_music` | 126 BPM，木琴、弹拨弦乐和轻沙锤 |
+| 竹林小径 | `bamboo_music` | 120 BPM，竹笛和拨弦 |
+| 竹溪浅滩 | `stream_music` | 116 BPM，卡林巴和轻敲击，六八拍 |
+| 石门竹坡 | `stone_music` | 119 BPM，扬琴音色、拨奏和短敲击 |
+| 溪谷栈桥 | `bridge_music` | 123 BPM，摇摆拨弦和木质打击 |
+| 雾谷回廊 | `mist_music` | 114 BPM，轻柔气声笛与颤音琴 |
+| 月下蕉仓 | `moon_music` | 115 BPM，钢片琴和细碎拨奏 |
+
+## 环境与首领循环
 
 | 场景 | 文件名（.ogg） | 声音 |
 | --- | --- | --- |
-| 首页 | `home_music` | 暖木琴、轻拨弦 |
 | 竹林小径 | `bamboo_path` | 干竹叶、远鸟鸣 |
 | 竹溪浅滩 | `shallow_stream` | 竹叶、细碎浅水 |
 | 石门竹坡 | `stone_pass` | 干竹叶、短石壁回声 |

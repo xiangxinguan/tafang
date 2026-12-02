@@ -3,6 +3,7 @@ extends RefCounted
 const Data := preload("res://data/campaign.gd")
 const Style := preload("res://scripts/ui/orchard_style.gd")
 const Terrain := preload("res://scripts/ui/orchard_terrain.gd")
+const Route := preload("res://data/battle_route.gd")
 
 
 static func show_in(parent: Control, id: int, unlocked: bool, enter: Callable) -> void:
@@ -17,8 +18,9 @@ static func show_in(parent: Control, id: int, unlocked: bool, enter: Callable) -
 	map.route = PackedVector2Array(level.route)
 	card.add_child(map)
 	Style.label(card, level.terrain, Vector2(51, 298), 21, Style.INK)
-	Style.label(card, "%d 格 · %d 波 · %d 币" %
-		[level.length, level.waves.size(), level.cash], Vector2(51, 327), 17, Style.INK)
+	var length := roundi(Route.length(Route.rounded(map.route)) / Data.GRID)
+	Style.label(card, "约 %d 格 · %d 波 · %d 币" %
+		[length, level.waves.size(), level.cash], Vector2(51, 327), 17, Style.INK)
 
 	Style.label(card, "出没动物", Vector2(355, 108), 22, Style.INK)
 	var names: Array[String] = []

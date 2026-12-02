@@ -25,6 +25,7 @@ var build_kind := ""
 var hovering := false
 var pointer := Vector2.ZERO
 var selected := -1
+var _tower_count := 0
 
 
 func _ready() -> void:
@@ -36,6 +37,8 @@ func _ready() -> void:
 	tiles.show_behind_parent = true
 	add_child(tiles)
 	tiles.draw.connect(_draw_tiles)
+	_tower_count = battle.towers.size()
+	battle.changed.connect(_refresh_grid)
 	fx.battle = battle
 	cast_layer.battle = battle
 	cast_layer.fx = fx
@@ -65,7 +68,15 @@ func pause(value: bool) -> void:
 	audio.pause(value)
 
 
+func _refresh_grid() -> void:
+	if _tower_count != battle.towers.size():
+		_tower_count = battle.towers.size()
+		tiles.queue_redraw()
+
+
 func _draw_tiles() -> void:
+	var available := PackedVector2Array()
+	var occupied := PackedVector2Array()
 	for at: Vector2 in battle.ground.cells:
 		var rect := Ground.square(at).grow(-1.5)
 		var free := battle.ground.cells[at] == -1
@@ -73,20 +84,26 @@ func _draw_tiles() -> void:
 			tiles.draw_rect(rect, Color("#e3f5bd37"))
 			tiles.draw_rect(rect, Color("#263b26be"), false, 2.8, true)
 			tiles.draw_rect(rect, Color("#edf8cbec"), false, 1.2, true)
-		else:
-			var outline := Color("#c7ddae46") if free else Color("#fff1a37c")
-			for corner in [rect.position, Vector2(rect.end.x, rect.position.y),
-					Vector2(rect.position.x, rect.end.y), rect.end]:
-				var inward: Vector2 = (at - corner).sign() * 6.5
-				tiles.draw_line(corner + Vector2(inward.x, 0), corner, outline, 1.1, true)
-				tiles.draw_line(corner, corner + Vector2(0, inward.y), outline, 1.1, true)
+			continue
+		var strokes := available if free else occupied
+		for corner: Vector2 in [rect.position, Vector2(rect.end.x, rect.position.y),
+				Vector2(rect.position.x, rect.end.y), rect.end]:
+			var inward := (at - corner).sign() * 5.5
+			strokes.append(corner + Vector2(inward.x, 0))
+			strokes.append(corner)
+			strokes.append(corner)
+			strokes.append(corner + Vector2(0, inward.y))
+	if not available.is_empty():
+		tiles.draw_multiline(available, Color("#d4e5b930"), 1.1, true)
+	if not occupied.is_empty():
+		tiles.draw_multiline(occupied, Color("#fff1a37c"), 1.1, true)
 
 
 func _draw() -> void:
 	for tower: Dictionary in battle.towers.values():
 		_shadow(tower.position, 19.0)
 	for animal in battle.animals:
-		_shadow(animal.position, 27.0 if animal.kind == "bear" else 15.0)
+		_shadow(cast_layer.visual_position(animal), 27.0 if animal.kind == "bear" else 15.0)
 	if building and hovering:
 		var at := Ground.center(pointer)
 		var valid := affordable and battle.space_free(pointer)
@@ -120,7 +137,7 @@ func _range(at: Vector2, kind: String) -> void:
 
 func _draw_indicators() -> void:
 	for animal in battle.animals:
-		var pos := animal.position
+		var pos := cast_layer.visual_position(animal)
 		if animal.slow_left > 0:
 			indicators.draw_arc(pos, 19, 0, TAU, 30, Color("#aff18d"), 2, true)
 		if animal.carrying > 0:

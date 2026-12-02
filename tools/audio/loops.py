@@ -1,30 +1,6 @@
 import numpy as np
 
-from dsp import add, fade, loop, marimba, noise, pluck, seconds, sweep
-
-
-def home_music():
-    chords = [
-        (48, 55, 60, 64), (45, 52, 57, 60), (41, 48, 53, 57), (43, 50, 55, 59),
-        (48, 55, 60, 64), (45, 52, 57, 60), (41, 48, 53, 57), (43, 50, 55, 59),
-        (40, 47, 52, 55), (45, 52, 57, 60), (38, 45, 50, 53), (43, 50, 55, 59),
-    ]
-    melody = [
-        (72, 76, 79), (76, 74, 72), (69, 72, 77), (74, 71, 67),
-        (72, 76, 79), (81, 79, 76), (77, 76, 72), (74, 76, 71),
-        (71, 76, 79), (81, 76, 72), (74, 77, 69), (71, 74, 67),
-    ]
-    beat = .62
-    track = np.zeros_like(seconds(len(chords) * 4 * beat + .10))
-    for bar, (chord, phrase) in enumerate(zip(chords, melody)):
-        start = bar * 4 * beat
-        for note_index in range(4):
-            add(track, start + .12 + note_index * beat, pluck(chord[note_index]), .28 if note_index else .43)
-        for note, at in zip(phrase, (.35, 1.5, 2.57)):
-            time = start + at * beat
-            add(track, time, marimba(note, .50), .64)
-            add(track, time + .16, marimba(note, .38), .08)
-    return loop(track, .10)
+from dsp import add, fade, loop, noise, seconds, sweep
 
 
 def bamboo_path():
