@@ -102,15 +102,20 @@ func _center_label(card: Button, title: String, y: int, px: int) -> Label:
 func refresh(kind: String, index: int) -> void:
 	_placing = kind
 	_selection = index
+	var full := battle.tower_limit_reached()
 	for key: String in cards:
 		var card: Button = cards[key]
 		var label: Label = prices[key]
 		var unlock: int = Data.MONKEYS[key].level
 		var locked := battle.level_id < unlock
 		var capped := key == "king" and battle.king_built
-		card.disabled = locked or capped or battle.over
+		card.disabled = locked or capped or battle.over or full
+		card.modulate = Color("#b9afa2") if full else Color.WHITE
 		card.self_modulate = Color("#c6ef82") if key == kind else Color.WHITE
-		if locked:
+		if full:
+			label.text = "塔位已满"
+			label.add_theme_color_override("font_color", Style.INK)
+		elif locked:
 			label.text = "第 %d 关开放" % unlock
 		elif capped:
 			label.text = "已达上限"
@@ -149,6 +154,8 @@ func _show_summary() -> void:
 		detail.text = stats.intro
 		if battle.level_id < int(stats.level):
 			note.text = "第 %d 关开放" % int(stats.level)
+		elif battle.tower_limit_reached():
+			note.text = "塔位已满"
 		elif preview == "king" and battle.king_built:
 			note.text = "每局限建一座"
 		elif preview == _placing:

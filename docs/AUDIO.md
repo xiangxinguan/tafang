@@ -1,6 +1,6 @@
 # 猴子塔防音频清单
 
-素材位于 [game/assets/audio](../game/assets/audio)。在仓库根目录运行 `python -B tools/audio/build.py`，用 NumPy 和本机 FFmpeg 复建 41 个单声道 WAV 和 14 个循环 Ogg Vorbis。新增的七首旋律配乐为 44.1 kHz 立体声。给命令加 `--music-only` 可只生成七首配乐。
+素材位于 [game/assets/audio](../game/assets/audio)。在仓库根目录运行 `python -B tools/audio/build.py`，用 NumPy 和本机 FFmpeg 复建 47 个单声道 WAV 和 14 个循环 Ogg Vorbis。七首旋律配乐为 44.1 kHz 立体声。给命令加 `--music-only` 可只生成七首配乐。
 
 ## 默认混音
 
@@ -53,10 +53,12 @@
 | 硬壳甲虫 | `beetle_spawn`、`beetle_hit` |
 | 背篓浣熊 | `raccoon_spawn` |
 | 赤尾狐 | `fox_spawn` |
-| 黑熊首领 | `bear_entry`（进场重步和鼻息）、`bear_step` |
+| 黑熊首领 | `bear_entry`（进场重步和鼻息）、`bear_step`、`bear_charge`（规则挑战的蓄力低吼） |
 | 香蕉与战斗奖励 | `banana_taken`、`banana_escaped`、`banana_returning`、`banana_delivered`、`reward` |
 | 按钮与交易 | `tap`、`place`、`upgrade`、`sell`、`unaffordable` |
 | 波次和暂停 | `wave_start`、`wave_end`、`countdown`、`speed_1`、`speed_2`、`pause`、`resume` |
-| 结算与新纪录 | `victory`、`defeat`、`unlock` |
+| 蕉仓模块 | `module_lockbox`、`module_bell`、`module_cart` |
+| 首关引导 | `guide_step` |
+| 结算与新纪录 | `victory`、`defeat`、`unlock`、`star_rank` |
 
 战斗声使用 20 个常规声部，另给取蕉、失窃、入仓和黑熊进场各留 2 个声部。密集攻击时降低普通动物反应和椰果落地尾音，关键提示出现时压低常规声部。普通高频命中和界面点击以 35 ms 为最短间隔，音高在 0.95 到 1.05 之间微调。椰果按每座塔的一次爆炸播放，雷珠的每一跳跟随落点，金箍棒一次挥动播放一段完整声音。

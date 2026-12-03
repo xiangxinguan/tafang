@@ -15,6 +15,7 @@ export_credentials.cfg
 /example/
 /exampe/
 /*提示词手册*.docx
-/*.pptx
-/docs/*.docx
-/docs/*.zip
+/*后续*完善*.docx
+*.pptx
+/docs/**/*.docx
+/docs/**/*.zip

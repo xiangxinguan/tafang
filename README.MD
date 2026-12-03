@@ -4,6 +4,10 @@
 
 首页的「每日守园」按上海日期读取已发布排期。同一天的不同配置版本各自记最佳保蕉数，战役续玩点保存在战役存档。
 
+首页的「我的蕉园」展示仓库和累计星级奖励。首通第 1、4 关会升级蕉仓并开放相应模块。战役首波前可用本局椰壳币选装一个模块，开波后随续玩点锁定。累计星级解锁可混搭的仓库部件和猴塔配件。
+
+首页的「规则挑战」开放双桥限塔、雾谷追回和黑熊试炼。每项挑战首次达成时获得独立门牌，可在「我的蕉园」装配。
+
 六关路线依次为竹林宽弧、逆向沿溪 S 弯、石坡回折、双桥折返、环潭回廊和月潭连环急弯。地图各有独立地标、地表材质和战场配色，静态场景使用 1936 × 1072 的高清底图。[查看六关新路线实机](docs/六关新路线实机.jpg)。
 
 关外界面共用一首轻快主题曲，六张地图各有独立背景音乐。音乐、环境音和战斗音效均可离线合成，首页和战斗暂停面板有三路音量设置。[音频清单及复建命令](docs/AUDIO.md)
@@ -45,14 +49,11 @@ Windows 上的 Godot 默认请求 `http://127.0.0.1:54321/functions/v1/daily-cha
 
 ## 玩法回归测试
 
-在仓库根目录使用同版 Windows Godot 运行。脚本检查原网格玩法、战役与终局存档、实体攻击时序，以及分组音效和关键音效并发。
+在仓库根目录使用同版 Windows Godot 运行。脚本包含战役和玩法回归、香蕉收支、跨进程读档及 30 秒同屏负载。[发布核查清单](docs/ORCHARD_RELEASE.md)
 
 ```powershell
 $godot = 'C:/Godot/Godot_v4.7.2-stable_win64_console.exe'
-foreach ($test in 'free_build', 'ravine_campaign', 'boss_finale', 'projectile_motion', 'battle_audio') {
-    & $godot --display-driver headless --audio-driver WASAPI --path game --script (Resolve-Path "tests/$test.gd")
-    if ($LASTEXITCODE -ne 0) { break }
-}
+./tools/test_orchard_release.ps1 -Godot $godot
 ```
 
 ## 从哪里读代码

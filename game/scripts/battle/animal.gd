@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Data := preload("res://data/campaign.gd")
+const Rush := preload("res://scripts/battle/bear_rush.gd")
 
 var kind: String
 var stats: Dictionary
@@ -12,6 +13,7 @@ var carrying := 0
 var slow := 0.0
 var slow_left := 0.0
 var position: Vector2
+var rush: Rush
 
 
 func _init(type: String, start: Vector2) -> void:
@@ -24,7 +26,8 @@ func _init(type: String, start: Vector2) -> void:
 func advance(delta: float, curve: Curve2D, length: float) -> void:
 	var speed: float = stats.loaded if carrying > 0 else stats.speed
 	var slowed_time := minf(slow_left, delta)
-	var travel := speed * Data.GRID * (delta - slow * slowed_time)
+	var movement := rush.movement_time(delta, slow, slow_left) if rush else delta - slow * slowed_time
+	var travel := speed * Data.GRID * movement
 	distance = maxf(0.0, distance - travel) if returning else minf(length, distance + travel)
 	position = curve.sample_baked(distance)
 	slow_left = maxf(0.0, slow_left - delta)

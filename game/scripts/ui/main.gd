@@ -11,9 +11,15 @@ const DailyConfig := preload("res://scripts/services/daily_config.gd")
 const DailyScores := preload("res://scripts/save/daily_scores.gd")
 const AudioSettings := preload("res://scripts/ui/audio_settings.gd")
 const Mix := preload("res://scripts/audio/audio_manager.gd")
+const OrchardPage := preload("res://scripts/ui/orchard_page.gd")
+const Prep := preload("res://data/orchard_prep.gd")
+const Rules := preload("res://data/rule_challenges.gd")
+const RulePage := preload("res://scripts/ui/rule_page.gd")
+const RuleScores := preload("res://scripts/save/rule_scores.gd")
 
 var save := Save.new()
 var daily_scores := DailyScores.new()
+var rule_scores := RuleScores.new()
 var current: Control
 @onready var mix := get_node("/root/AudioManager") as Mix
 
@@ -58,6 +64,36 @@ func _home() -> void:
 	Style.button(page, "开始战役", Rect2(111, 421, 302, 70), "green").pressed.connect(_level_select)
 	DailyPage.entry_on(page, Rect2(429, 421, 222, 70)).pressed.connect(_daily)
 	Style.button(page, "音量设置", Rect2(111, 510, 150, 52)).pressed.connect(_audio_settings.bind(page))
+	Style.button(page, "我的蕉园", Rect2(277, 510, 181, 52)).pressed.connect(_orchard)
+	Style.button(page, "规则挑战", Rect2(472, 510, 179, 52)).pressed.connect(_rules)
+
+
+func _rules() -> void:
+	var page := RulePage.new()
+	page.scores = rule_scores
+	page.back_requested.connect(_home)
+	page.play_requested.connect(_start_rule)
+	_show(page)
+
+
+func _start_rule(key: StringName) -> void:
+	var screen := BattleScreen.new()
+	screen.level_id = Rules.MODES[key].level
+	screen.snapshot = {}
+	screen.rule_id = key
+	screen.save = save
+	screen.rule_scores = rule_scores
+	screen.quit_requested.connect(_rules)
+	screen.replay_requested.connect(_start_rule.bind(key))
+	_show(screen)
+
+
+func _orchard() -> void:
+	var page := OrchardPage.new()
+	page.save = save
+	page.rules = rule_scores
+	page.back_requested.connect(_home)
+	_show(page)
 
 
 func _audio_settings(page: Control) -> void:
@@ -115,7 +151,8 @@ func _level_card(page: Control, index: int) -> void:
 	var pin := Style.button(page, str(index + 1), Rect2(at - Vector2(27, 27), Vector2(54, 54)),
 		"green" if unlocked else "")
 	pin.pressed.connect(func() -> void:
-		Preview.show_in(page, index + 1, unlocked, _start.bind(index + 1, {})))
+		Preview.show_in(page, index + 1, unlocked, _start.bind(index + 1, {}),
+			Prep.warehouse(save.best), rule_scores.appearance(save.appearance)))
 	var label := Style.label(page, info.name + ("  ·  已通关" if index < save.best else ""),
 		at + Vector2(-112, 34), 21)
 	label.size.x = 224
@@ -128,6 +165,7 @@ func _start(id: int, snapshot: Dictionary) -> void:
 	screen.level_id = id
 	screen.snapshot = snapshot
 	screen.save = save
+	screen.rule_scores = rule_scores
 	screen.quit_requested.connect(_level_select)
 	screen.replay_requested.connect(_start.bind(id, {}))
 	screen.next_requested.connect(_start.bind(id + 1, {}))

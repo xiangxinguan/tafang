@@ -9,6 +9,7 @@ const Art := preload("res://scripts/ui/orchard_art.gd")
 const Battle := preload("res://scripts/battle/orchard_battle.gd")
 const Animal := preload("res://scripts/battle/animal.gd")
 const Projectiles := preload("res://scripts/ui/projectile_fx.gd")
+const Prep := preload("res://data/orchard_prep.gd")
 
 var battle: Battle
 var projectiles := Projectiles.new()
@@ -30,9 +31,12 @@ func _ready() -> void:
 	battle.fired.connect(_fire)
 	battle.struck.connect(_strike)
 	battle.defeated.connect(func(at: Vector2, reward: int) -> void:
-		coins.append({"at": at, "label": "+%d" % reward, "time": _last_impact}))
+		coins.append({"at": at, "label": "+%d" % reward, "time": _last_impact, "audible": true}))
 	battle.bananas_returned.connect(func(at: Vector2, to: Vector2, amount: int) -> void:
 		flights.append({"at": at, "to": to, "amount": amount, "time": _last_impact}))
+	battle.module_triggered.connect(func(key: StringName, at: Vector2) -> void:
+		if key == &"cart":
+			coins.append({"at": at, "label": "+%d" % Prep.CART_COINS, "time": _last_impact, "audible": false}))
 
 
 func _fire(kind: String, from: Vector2, attack: Dictionary, slot: int) -> void:
@@ -74,7 +78,7 @@ func _process(delta: float) -> void:
 			fading.erase(animal)
 	for i in range(coins.size() - 1, -1, -1):
 		var coin := coins[i]
-		if previous < coin.time and clock >= coin.time:
+		if coin.audible and previous < coin.time and clock >= coin.time:
 			reward_shown.emit(coin.at)
 		if clock - coin.time > .75:
 			coins.remove_at(i)
@@ -97,6 +101,10 @@ func _draw() -> void:
 		var t := 1.0 - (tremor_end - clock) / .24
 		draw_arc(tremor_point, lerpf(15, 55, t), 0, TAU, 32, Color("#ffe9ac", (1 - t) * .72), 3, true)
 	projectiles.draw(self, clock)
+	if battle.rule_id == &"bear":
+		for animal in battle.animals:
+			if animal.rush:
+				_bear_phase(animal)
 	for hit in hits:
 		var age := clock - float(hit.time)
 		if age >= 0.0:
@@ -118,3 +126,16 @@ func _draw() -> void:
 		var pos: Vector2 = flight.at.lerp(flight.to, t) - Vector2(0, 4.0 * t * (1.0 - t) * 83.0)
 		for i in int(flight.amount):
 			Art.icon(self, "banana", pos + Vector2(i * 11, -i * 5), 12.0)
+
+
+func _bear_phase(animal: Animal) -> void:
+	if animal.rush.phase == Animal.Rush.Phase.WINDUP:
+		var pulse := .6 + .35 * sin(clock * 9.0 * TAU)
+		draw_circle(animal.position, 34.0 + pulse * 10.0, Color(Color("#ee4035"), .23 * pulse), true, -1, true)
+		draw_arc(animal.position, 37.0 + pulse * 7.0, 0, TAU, 40, Color(Color("#ff7460"), pulse), 3.0, true)
+	elif animal.rush.phase == Animal.Rush.Phase.RUSH:
+		var mover := animal.position - battle.curve.sample_baked(animal.previous_distance)
+		var trail := -mover.normalized() * 38.0
+		for y in [-15.0, -2.0, 11.0]:
+			var point := animal.position + Vector2(0, y)
+			draw_line(point, point + trail, Color("#fb805b", .72), 2.8, true)

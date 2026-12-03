@@ -38,6 +38,10 @@ const COMBAT := {
 	&"banana_returning": preload("res://assets/audio/banana_returning.wav"),
 	&"banana_delivered": preload("res://assets/audio/banana_delivered.wav"),
 	&"reward": preload("res://assets/audio/reward.wav"),
+	&"module_lockbox": preload("res://assets/audio/module_lockbox.wav"),
+	&"module_bell": preload("res://assets/audio/module_bell.wav"),
+	&"module_cart": preload("res://assets/audio/module_cart.wav"),
+	&"bear_charge": preload("res://assets/audio/bear_charge.wav"),
 }
 
 var battle: Battle
@@ -61,6 +65,9 @@ func _ready() -> void:
 	add_child(tracks)
 	add_child(voices)
 	battle.fired.connect(_fire)
+	battle.bear_warned.connect(_play.bind(&"bear_charge"))
+	battle.module_triggered.connect(func(key: StringName, at: Vector2) -> void:
+		_play(at, StringName("module_" + String(key))))
 	fx.projectiles.landed.connect(_landed)
 	battle.animal_spawned.connect(_spawn)
 	battle.settled.connect(func(won: bool) -> void:

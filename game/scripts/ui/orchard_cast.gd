@@ -3,6 +3,7 @@ extends Sprite2D
 const Studio := preload("res://scripts/ui/cast_studio.gd")
 const Battle := preload("res://scripts/battle/orchard_battle.gd")
 const FX := preload("res://scripts/ui/battle_fx.gd")
+const Accessory := preload("res://scripts/ui/monkey_accessory.gd")
 const SIZE := Vector2i(968, 536)
 const PIXELS := 24.0
 const TILT := PI / 4.5
@@ -34,6 +35,7 @@ class Figure:
 
 var battle: Battle
 var fx: FX
+var appearance: Dictionary = {}
 var stage := SubViewport.new()
 var monkeys: Dictionary = {}
 var wildlife: Dictionary = {}
@@ -106,6 +108,9 @@ func _sync_monkeys(delta: float) -> void:
 		var tower: Dictionary = battle.towers[id]
 		if not monkeys.has(id):
 			monkeys[id] = Figure.new(stage, tower.kind)
+			var item := StringName(appearance.get(StringName(tower.kind), &""))
+			if item != &"":
+				Accessory.attach(monkeys[id].root, item)
 			monkeys[id].root.rotation.y = -0.34
 			monkeys[id].root.position = ground(tower.position)
 			_redraw_stage = true

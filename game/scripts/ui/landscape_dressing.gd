@@ -9,7 +9,6 @@ const JADE_BAMBOO := Rect2(515, 12, 490, 457)
 const BLUE_BAMBOO := Rect2(1031, 12, 490, 456)
 const BOULDERS := Rect2(4, 534, 469, 444)
 const GATE := Rect2(510, 506, 509, 472)
-const BARN := Rect2(1040, 500, 489, 480)
 const THEMES := [
 	[1, Rect2(48, 39, 444, 436), Vector2(108, 94), Color("#fff3d7")],
 	[4, Rect2(540, 60, 450, 409), Vector2(100, 78), Color("#dcf4e9")],
@@ -44,8 +43,14 @@ func _draw() -> void:
 	var rocks: Array = Ground.ROCKS if level_id == 3 else Ground.RAVINE_ROCKS.get(level_id, [])
 	for at: Vector2 in rocks:
 		_rock(at, random)
-	_landmarks()
-	if level_id == 6:
+	var gate := route[0]
+	var moonlit := level_id == 6
+	_shadow(gate + Vector2(0, 8), 35)
+	if moonlit:
+		_glow(gate + Vector2(0, -4), 42.0)
+	_paint_prop(GATE, gate + Vector2(0, 24), Vector2(80, 79), Color("#c7d4ed") if moonlit else Color.WHITE)
+	if moonlit:
+		_glow(gate + Vector2(20, -13), 13.0)
 		_fireflies(random)
 
 
@@ -131,22 +136,6 @@ func _rock(at: Vector2, random: RandomNumberGenerator) -> void:
 	var width := random.randf_range(78.0, 104.0)
 	_shadow(at + Vector2(2, 17), width * 0.45, 0.51)
 	_paint_prop(BOULDERS, at + Vector2(0, 26), Vector2(width, width * 0.68), tint, random.randf() > 0.5)
-
-
-func _landmarks() -> void:
-	var gate := route[0]
-	var barn := route[-1]
-	var tint := Color("#c7d4ed") if level_id == 6 else Color.WHITE
-	_shadow(gate + Vector2(0, 8), 35)
-	_shadow(barn + Vector2(0, 12), 41)
-	if level_id == 6:
-		_glow(gate + Vector2(0, -4), 42.0)
-		_glow(barn + Vector2(0, 5), 51.0)
-	_paint_prop(GATE, gate + Vector2(0, 24), Vector2(80, 79), tint)
-	_paint_prop(BARN, barn + Vector2(0, 29), Vector2(91, 81), tint)
-	if level_id == 6:
-		_glow(gate + Vector2(20, -13), 13.0)
-		_glow(barn + Vector2(0, 8), 17.0)
 
 
 func _water_plants(random: RandomNumberGenerator) -> void:

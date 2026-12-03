@@ -10,6 +10,9 @@ const Ground := preload("res://data/build_ground.gd")
 const Audio := preload("res://scripts/audio/battle_audio.gd")
 
 var battle: Battle
+var warehouse_tier := 0
+var appearance: Dictionary = {}
+var terrain := Terrain.new()
 var fx := FX.new()
 var audio := Audio.new()
 var cast_layer := Cast.new()
@@ -29,11 +32,15 @@ var _tower_count := 0
 
 
 func _ready() -> void:
-	var terrain := Terrain.new()
 	terrain.level_id = battle.level_id
 	terrain.route = PackedVector2Array(battle.level.route)
+	terrain.warehouse_tier = warehouse_tier
+	terrain.warehouse_appearance = appearance
 	terrain.show_behind_parent = true
 	add_child(terrain)
+	battle.module_triggered.connect(terrain.warehouse.trigger)
+	battle.changed.connect(_refresh_module)
+	_refresh_module()
 	tiles.show_behind_parent = true
 	add_child(tiles)
 	tiles.draw.connect(_draw_tiles)
@@ -41,6 +48,7 @@ func _ready() -> void:
 	battle.changed.connect(_refresh_grid)
 	fx.battle = battle
 	cast_layer.battle = battle
+	cast_layer.appearance = appearance
 	cast_layer.fx = fx
 	add_child(cast_layer)
 	add_child(indicators)
@@ -66,6 +74,11 @@ func pause(value: bool) -> void:
 	set_process(not value)
 	fx.set_process(not value)
 	audio.pause(value)
+	terrain.warehouse.pause(value)
+
+
+func _refresh_module() -> void:
+	terrain.warehouse.module = battle.modules.selected
 
 
 func _refresh_grid() -> void:

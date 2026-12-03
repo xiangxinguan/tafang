@@ -9,7 +9,7 @@ const CHANNELS := {
 }
 const UI_CUES := [
 	&"tap", &"place", &"upgrade", &"sell", &"unaffordable", &"wave_start", &"wave_end", &"countdown",
-	&"speed_1", &"speed_2", &"pause", &"resume", &"victory", &"defeat", &"unlock",
+	&"speed_1", &"speed_2", &"pause", &"resume", &"victory", &"defeat", &"unlock", &"star_rank", &"guide_step",
 ]
 
 var _settings := ConfigFile.new()
@@ -71,8 +71,12 @@ func ui(cue: StringName) -> void:
 		player.play()
 
 
-func result(won: bool, bonus: bool) -> void:
+func result(won: bool, bonus: bool, stars := 0) -> void:
 	var player := _one_shot(&"victory" if won else &"defeat")
+	if stars > 0:
+		await player.finished
+		player = _one_shot(&"star_rank")
+		player.pitch_scale = .92 + .04 * stars
 	if bonus:
 		player.finished.connect(ui.bind(&"unlock"), CONNECT_ONE_SHOT)
 

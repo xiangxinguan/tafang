@@ -1,8 +1,6 @@
-extends Path2D
+extends "res://scripts/battle/tower_field.gd"
 
-signal changed
 signal checkpoint(snapshot: Dictionary)
-signal tower_sold(id: int)
 signal fired(kind: String, from: Vector2, attack: Dictionary, slot: int)
 signal animal_spawned(animal: Animal)
 signal struck(animal: Animal)
@@ -12,55 +10,50 @@ signal cargo_taken(at: Vector2, amount: int)
 signal cargo_escaped(at: Vector2, amount: int)
 signal wave_phase(event: WaveEvent)
 signal settled(won: bool)
+signal module_triggered(key: StringName, at: Vector2)
+signal bear_warned(at: Vector2)
 
 enum WaveEvent {STARTED, ENDED, TICK}
-const Data := preload("res://data/campaign.gd")
 const Animal := preload("res://scripts/battle/animal.gd")
 const Aim := preload("res://scripts/battle/tower_fire.gd")
 const Wave := preload("res://scripts/battle/wave_queue.gd")
-const Ground := preload("res://data/build_ground.gd")
 const Route := preload("res://data/battle_route.gd")
+const Modules := preload("res://scripts/battle/barn_modules.gd")
+const Rules := preload("res://data/rule_challenges.gd")
 const BETWEEN_WAVES := 3.0
-const SELL_FRACTION := 0.70
 
-var level_id := 1
 var level: Dictionary
-var ground := Ground.new()
+var rule_id: StringName = &""
+var modules := Modules.new()
 var countdown := 0.0
-var paused := false
-var _next_id := 0
-var king_built := false
 var animals: Array[Animal] = []
-var towers: Dictionary = {}
 var bananas := Data.BANANAS
-var coins: int
 var escaped := 0
 var recovered := 0
 var wave := 0
 var active := false
-var over := false
 var speed := 1
 var _queue := Wave.new()
 var _length: float
 
 
-func setup(id: int, snapshot: Dictionary, challenge_level: Dictionary = {}) -> void:
+func _init() -> void:
+	bananas_returned.connect(_return_bonus)
+
+
+func setup(id: int, snapshot: Dictionary, challenge_level: Dictionary = {}, cleared := 0) -> void:
 	level_id = id
 	level = Data.LEVELS[id - 1] if challenge_level.is_empty() else challenge_level
+	tower_limit = int(Rules.MODES[rule_id].limit) if rule_id != &"" else 0
 	coins = snapshot.get("coins", level.cash)
 	bananas = snapshot.get("bananas", Data.BANANAS)
 	escaped = snapshot.get("escaped", 0)
 	recovered = snapshot.get("recovered", 0)
 	wave = snapshot.get("wave", 0)
 	king_built = snapshot.get("king_built", false)
-	towers = snapshot.get("towers", {}).duplicate(true)
 	var path := Route.rounded(PackedVector2Array(level.route))
-	ground.setup(id, Array(path))
-	for unplaced in ground.restore(towers, level.slots):
-		coins += Data.tower_investment(towers[unplaced])
-		towers.erase(unplaced)
-	for key: int in towers:
-		_next_id = maxi(_next_id, key + 1)
+	_restore_towers(snapshot, path, level.slots)
+	modules.setup(snapshot, cleared if challenge_level.is_empty() else 0)
 	curve = Curve2D.new()
 	curve.bake_interval = 2.0
 	for point in path:
@@ -69,71 +62,29 @@ func setup(id: int, snapshot: Dictionary, challenge_level: Dictionary = {}) -> v
 	set_physics_process(false)
 
 
-func can_build(kind: String) -> bool:
-	var stats: Dictionary = Data.MONKEYS[kind]
-	return not paused and not over and level_id >= stats.level and coins >= stats.cost \
-		and not (kind == "king" and king_built)
-
-
-func tower_at(point: Vector2) -> int:
-	return ground.cells.get(Ground.center(point), -1)
-
-
-func space_free(point: Vector2) -> bool:
-	return ground.vacant(point)
-
-
-func build_tower(point: Vector2, kind: String) -> int:
-	if not can_build(kind) or not space_free(point):
-		return -1
-	var id := _next_id
-	_next_id += 1
-	var at := Ground.center(point)
-	towers[id] = {"kind": kind, "upgraded": false, "cooldown": 0.0, "position": at}
-	king_built = king_built or kind == "king"
-	ground.cells[at] = id
-	coins -= int(Data.MONKEYS[kind].cost)
-	_towers_changed()
-	return id
-
-
-func upgrade(index: int) -> bool:
-	if paused or over or not towers.has(index):
+func equip_module(key: StringName) -> bool:
+	if active or paused or over:
 		return false
-	var tower: Dictionary = towers[index]
-	var price: int = Data.MONKEYS[tower.kind].upgrade
-	if tower.upgraded or coins < price:
+	var balance := modules.equip(key, coins)
+	if balance < 0:
 		return false
-	tower.upgraded = true
-	coins -= price
-	_towers_changed()
+	coins = balance
+	_save_wave_start()
+	changed.emit()
 	return true
-
-
-func sell_price(id: int) -> int:
-	return roundi(Data.tower_investment(towers[id]) * SELL_FRACTION)
-
-func sell(id: int) -> void:
-	if paused or over or not towers.has(id):
-		return
-	coins += sell_price(id)
-	ground.cells[towers[id].position] = -1
-	towers.erase(id)
-	tower_sold.emit(id)
-	_towers_changed()
 
 
 func _towers_changed() -> void:
 	if not active:
 		_save_wave_start()
-	changed.emit()
+	super._towers_changed()
 
 
 func _save_wave_start() -> void:
 	checkpoint.emit({
 		"level": level_id, "wave": wave, "coins": coins, "bananas": bananas,
 		"escaped": escaped, "recovered": recovered, "towers": towers.duplicate(true),
-		"king_built": king_built,
+		"king_built": king_built, "module": String(modules.selected), "module_locked": modules.locked,
 	})
 
 
@@ -143,6 +94,8 @@ func start_wave() -> void:
 	countdown = 0.0
 	for tower: Dictionary in towers.values():
 		tower.cooldown = 0.0
+	modules.locked = true
+	modules.spent = false
 	_save_wave_start()
 	active = true
 	wave_phase.emit(WaveEvent.STARTED)
@@ -192,7 +145,10 @@ func _step(delta: float) -> void:
 				_finish(false)
 				return
 		elif not animal.returning and animal.distance == _length:
-			bananas -= animal.take_bananas(bananas)
+			var triggered := modules.take(animal, bananas)
+			bananas -= animal.carrying
+			if triggered:
+				module_triggered.emit(modules.selected, animal.position)
 			if animal.carrying > 0:
 				cargo_taken.emit(animal.position, animal.carrying)
 			changed.emit()
@@ -217,6 +173,8 @@ func _step(delta: float) -> void:
 
 func _spawn(kind: String) -> void:
 	var animal := Animal.new(kind, level.route[0])
+	if kind == "bear" and rule_id == &"bear":
+		animal.rush = Animal.Rush.new()
 	animals.append(animal)
 	animal_spawned.emit(animal)
 
@@ -233,6 +191,8 @@ func _fire(index: int, tower: Dictionary) -> void:
 
 func _hit(animal: Animal, damage: int, pierce := false) -> void:
 	animal.damage(damage, pierce)
+	if animal.rush and animal.rush.begin(animal.health):
+		bear_warned.emit(animal.position)
 	struck.emit(animal)
 	if animal.health > 0:
 		return
@@ -253,3 +213,10 @@ func _finish(won: bool) -> void:
 	set_physics_process(false)
 	changed.emit()
 	settled.emit(won)
+
+
+func _return_bonus(_from: Vector2, to: Vector2, _amount: int) -> void:
+	var reward := modules.return_bonus()
+	if reward > 0:
+		coins += reward
+		module_triggered.emit(modules.selected, to)

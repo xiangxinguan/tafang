@@ -6,7 +6,8 @@ const Terrain := preload("res://scripts/ui/orchard_terrain.gd")
 const Route := preload("res://data/battle_route.gd")
 
 
-static func show_in(parent: Control, id: int, unlocked: bool, enter: Callable) -> void:
+static func show_in(parent: Control, id: int, unlocked: bool, enter: Callable, tier := 0,
+		appearance: Dictionary = {}) -> void:
 	var level: Dictionary = Data.LEVELS[id - 1]
 	var card := Style.popup(parent, Vector2(720, 478))
 	Style.label(card, "第 %d 关  %s" % [id, level.name], Vector2(33, 21), 34)
@@ -15,6 +16,8 @@ static func show_in(parent: Control, id: int, unlocked: bool, enter: Callable) -
 	map.position = Vector2(51, 123)
 	map.scale = Vector2.ONE * .288
 	map.level_id = id
+	map.warehouse_tier = tier
+	map.warehouse_appearance = appearance
 	map.route = PackedVector2Array(level.route)
 	card.add_child(map)
 	Style.label(card, level.terrain, Vector2(51, 298), 21, Style.INK)
