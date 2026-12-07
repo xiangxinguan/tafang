@@ -1,6 +1,9 @@
 extends RefCounted
 
 const WAREHOUSES := ["竹编仓", "加固仓", "守园站"]
+const CAPACITIES := [20, 24, 28]
+const UPGRADE_CLEARS := [0, 1, 4]
+const UPGRADE_PRICES := [0, 100, 180]
 const CART_COINS := 5
 const MODULES := {
 	&"lockbox": {"name": "锁蕉箱", "price": 45, "clear": 1,
@@ -16,7 +19,11 @@ static func warehouse(cleared: int) -> int:
 	return int(cleared >= 1) + int(cleared >= 4)
 
 
-static func stars_for(won: bool, bananas: int) -> int:
+static func silver_target(capacity: int) -> int:
+	return ceili(capacity * 0.8)
+
+
+static func stars_for(won: bool, bananas: int, capacity := 20) -> int:
 	if not won:
 		return 0
-	return 1 + int(bananas >= 16) + int(bananas == 20)
+	return 1 + int(bananas >= silver_target(capacity)) + int(bananas == capacity)

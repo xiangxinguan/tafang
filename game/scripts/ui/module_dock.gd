@@ -6,7 +6,9 @@ const Style := preload("res://scripts/ui/orchard_style.gd")
 
 var battle: Battle
 var _title: Label
+var _detail: Label
 var _options: Dictionary[StringName, Button]
+var _hovered: StringName = &""
 
 
 func _ready() -> void:
@@ -14,6 +16,7 @@ func _ready() -> void:
 	size = Vector2(968, 52)
 	Style.box(self, Rect2(Vector2.ZERO, size), Style.WOOD, 13, Style.EDGE, 4)
 	_title = Style.label(self, "", Vector2(16, 14), 21)
+	_detail = Style.label(self, "", Vector2(10, -21), 15)
 	var x := 230
 	for key: StringName in [&""] + Prep.MODULES.keys():
 		if not battle.modules.available(key):
@@ -23,6 +26,8 @@ func _ready() -> void:
 		button.pressed.connect(battle.equip_module.bind(key))
 		if key != &"":
 			button.tooltip_text = Prep.MODULES[key].detail
+			button.mouse_entered.connect(_describe.bind(key))
+			button.mouse_exited.connect(_describe.bind(&""))
 		_options[key] = button
 		x += 176
 	battle.changed.connect(_refresh)
@@ -43,3 +48,14 @@ func _refresh() -> void:
 		button.visible = _options.size() > 1 and not battle.modules.locked
 		button.disabled = key == selection or battle.coins + battle.modules.price(selection) < battle.modules.price(key)
 		button.self_modulate = Color("#d6eea5") if key == selection else Color.WHITE
+	_refresh_detail()
+
+
+func _describe(key: StringName) -> void:
+	_hovered = key
+	_refresh_detail()
+
+
+func _refresh_detail() -> void:
+	var key := battle.modules.selected if _hovered == &"" or battle.modules.locked else _hovered
+	_detail.text = Prep.MODULES[key].detail if key != &"" else ""

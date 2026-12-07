@@ -1,5 +1,17 @@
 # 六关地图素材
 
+## 新图标与蕉仓图集
+
+内置 ImageGen 生成了 [游戏图标](../icon.png) 和 [蕉仓图集](warehouse_atlas.png)。蕉仓图集从左到右为竹编仓、加固仓和守园站，由独立仓库节点同时用于战斗与蕉园预览。
+
+**图标提示词**
+
+Square 1:1 full-bleed mobile app icon for an ORIGINAL friendly Chinese forest tower defense game, designed to read at 48 px. Strong single centered friendly baby monkey scout face and upper chest, a rich cocoa fur, cream muzzle and eyebrows, wide dark clear eyes, simple leaf-green bamboo headband with a single clean leaf shape and small golden bunch of bananas held near its cheek. Main face fills 64 percent of interior. The background is a simple rich deep jade circular gradient with subtle light and a very small amount of bamboo leaf silhouette near the edges. Tasteful stylized game art, grounded hand-painted 3D clay quality, soft dimensional highlights, clean readable outline, limited forest green and honey gold palette. Full bleed square with sufficient safe inset for a rounded OS mask; no added rounded border, no lettering or labels, no UI, no logo of an existing franchise. Cheerful, premium, readable.
+
+**蕉仓提示词**
+
+Create one sprite atlas of three original banana warehouses for a polished miniature 2.5D Chinese bamboo forest tower defense game. Landscape canvas, exactly three equal vertical columns, centers at 16.7, 50 and 83.3 percent of width, each wholly separate with generous transparent margins; all three front doors sit on one common baseline and roofs have no overlaps. View from the same moderately overhead orthographic game camera looking toward the front of each building. Left: a low honey-colored woven-bamboo fruit shed with tied bamboo posts and weathered pale green shingled curved roof, a few bananas just inside an open doorway. Middle: a sturdier honey-brown timber building on a stone sill with compact ochre curved tiled roof, defined dark reinforced rails, several ripe bananas in the central doorway. Right: an advanced frontier fruit depot with dark teal glazed layered roof and golden ridge, wrapped timber pillars on a stone foundation, compact attached front storage crates near the entrance, a rich bunch of ripe bananas at the central door. All are modest small game buildings with the same frontal orientation and believable roof thickness. Hand-painted stylized 3D miniature, tactile wood grain, sharp at small scale, warm sunlight and ambient shadows, no black cartoon outline. Each separate sprite must have genuine transparent alpha around its silhouette, no illustrated scene/background, no paper texture, no text, no characters, no outside shadow, no grass platform.
+
 `ground_atlas.png` 和 `scenery_atlas.png` 由内置 ImageGen 生成。地表图集从左到右、从上到下对应第 1 至第 6 关。场景图集的六个区域由 `landscape_dressing.gd` 按原地形坐标绘制。场景图集保留透明通道。
 
 ## 高清底图

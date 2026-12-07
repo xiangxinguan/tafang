@@ -4,6 +4,7 @@ const Data := preload("res://data/campaign.gd")
 const Style := preload("res://scripts/ui/orchard_style.gd")
 const Terrain := preload("res://scripts/ui/orchard_terrain.gd")
 const Route := preload("res://data/battle_route.gd")
+const Prep := preload("res://data/orchard_prep.gd")
 
 
 static func show_in(parent: Control, id: int, unlocked: bool, enter: Callable, tier := 0,
@@ -24,6 +25,9 @@ static func show_in(parent: Control, id: int, unlocked: bool, enter: Callable, t
 	var length := roundi(Route.length(Route.rounded(map.route)) / Data.GRID)
 	Style.label(card, "约 %d 格 · %d 波 · %d 币" %
 		[length, level.waves.size(), level.cash], Vector2(51, 327), 17, Style.INK)
+	var capacity: int = Prep.CAPACITIES[tier]
+	Style.label(card, "库存 %d 串 · 二星 %d · 三星 %d" %
+		[capacity, Prep.silver_target(capacity), capacity], Vector2(51, 352), 16, Style.INK)
 
 	Style.label(card, "出没动物", Vector2(355, 108), 22, Style.INK)
 	var names: Array[String] = []

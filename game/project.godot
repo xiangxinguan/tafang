@@ -21,7 +21,7 @@ AudioManager="*res://scripts/audio/audio_manager.gd"
 
 [daily_challenge]
 
-endpoint="http://127.0.0.1:54321/functions/v1/daily-challenge"
+endpoint=""
 
 [display]
 

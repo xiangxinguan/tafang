@@ -19,6 +19,7 @@ const Aim := preload("res://scripts/battle/tower_fire.gd")
 const Wave := preload("res://scripts/battle/wave_queue.gd")
 const Route := preload("res://data/battle_route.gd")
 const Modules := preload("res://scripts/battle/barn_modules.gd")
+const Prep := preload("res://data/orchard_prep.gd")
 const Rules := preload("res://data/rule_challenges.gd")
 const BETWEEN_WAVES := 3.0
 
@@ -28,6 +29,9 @@ var modules := Modules.new()
 var countdown := 0.0
 var animals: Array[Animal] = []
 var bananas := Data.BANANAS
+var capacity := Data.BANANAS
+var match_id := ""
+var warehouse_tier := 0
 var escaped := 0
 var recovered := 0
 var wave := 0
@@ -41,19 +45,32 @@ func _init() -> void:
 	bananas_returned.connect(_return_bonus)
 
 
-func setup(id: int, snapshot: Dictionary, challenge_level: Dictionary = {}, cleared := 0) -> void:
+func setup(id: int, snapshot: Dictionary, challenge_level: Dictionary = {}, cleared := 0, tier := 0) -> void:
 	level_id = id
+	match_id = snapshot.get("match_id", "")
+	if match_id == "":
+		match_id = Crypto.new().generate_random_bytes(12).hex_encode()
 	level = Data.LEVELS[id - 1] if challenge_level.is_empty() else challenge_level
 	tower_limit = int(Rules.MODES[rule_id].limit) if rule_id != &"" else 0
 	coins = snapshot.get("coins", level.cash)
-	bananas = snapshot.get("bananas", Data.BANANAS)
+	var campaign := challenge_level.is_empty() and rule_id == &""
+	warehouse_tier = 0
+	capacity = Data.BANANAS
+	if campaign:
+		if snapshot.has("bananas") or snapshot.has("wave"):
+			warehouse_tier = int(snapshot.get("warehouse_tier", 0))
+			capacity = int(snapshot.get("capacity", Data.BANANAS))
+		else:
+			warehouse_tier = tier
+			capacity = Prep.CAPACITIES[tier]
+	bananas = snapshot.get("bananas", capacity)
 	escaped = snapshot.get("escaped", 0)
 	recovered = snapshot.get("recovered", 0)
 	wave = snapshot.get("wave", 0)
 	king_built = snapshot.get("king_built", false)
 	var path := Route.rounded(PackedVector2Array(level.route))
 	_restore_towers(snapshot, path, level.slots)
-	modules.setup(snapshot, cleared if challenge_level.is_empty() else 0)
+	modules.setup(snapshot, cleared if campaign else 0)
 	curve = Curve2D.new()
 	curve.bake_interval = 2.0
 	for point in path:
@@ -83,6 +100,8 @@ func _towers_changed() -> void:
 func _save_wave_start() -> void:
 	checkpoint.emit({
 		"level": level_id, "wave": wave, "coins": coins, "bananas": bananas,
+		"capacity": capacity, "warehouse_tier": warehouse_tier,
+		"match_id": match_id,
 		"escaped": escaped, "recovered": recovered, "towers": towers.duplicate(true),
 		"king_built": king_built, "module": String(modules.selected), "module_locked": modules.locked,
 	})
@@ -141,7 +160,7 @@ func _step(delta: float) -> void:
 			if animal.carrying > 0:
 				cargo_escaped.emit(animal.position, animal.carrying)
 			changed.emit()
-			if escaped == Data.BANANAS:
+			if escaped >= capacity:
 				_finish(false)
 				return
 		elif not animal.returning and animal.distance == _length:

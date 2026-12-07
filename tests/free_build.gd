@@ -63,6 +63,22 @@ func test_input() -> void:
 	app.save.pending.clear()
 	root.add_child(app)
 	await process_frame
+	var launch := button(app.current, "开始游戏")
+	check(launch != null and app.current.find_children("*", "Button", true, false).size() == 1,
+		"title page has exactly one action")
+	if launch == null:
+		app.free()
+		return
+	click(launch.get_global_rect().get_center())
+	check(button(app.current, "开始战役") != null and button(app.current, "每日守园") != null
+		and button(app.current, "规则挑战") != null and button(app.current, "我的蕉园") != null
+		and button(app.current, "音量设置") != null and button(app.current, "每日签到") != null
+		and button(app.current, "蕉园金币  %d" % app.save.wallet.balance) != null,
+		"main menu has independent gold and check-in actions")
+	click(button(app.current, "返回开始页").get_global_rect().get_center())
+	check(button(app.current, "开始游戏") != null and button(app.current, "开始战役") == null,
+		"back from the main menu restores the title")
+	click(button(app.current, "开始游戏").get_global_rect().get_center())
 	click(button(app.current, "开始战役").get_global_rect().get_center())
 	var first := button(app.current, "1")
 	check(first != null, "home to campaign via pointer")

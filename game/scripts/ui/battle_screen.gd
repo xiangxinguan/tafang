@@ -17,7 +17,6 @@ const Pause := preload("res://scripts/ui/battle_pause.gd")
 const Mix := preload("res://scripts/audio/audio_manager.gd")
 const Header := preload("res://scripts/ui/battle_header.gd")
 const ModuleDock := preload("res://scripts/ui/module_dock.gd")
-const Prep := preload("res://data/orchard_prep.gd")
 const RuleScores := preload("res://scripts/save/rule_scores.gd")
 const Guide := preload("res://scripts/ui/first_run_guide.gd")
 
@@ -45,11 +44,13 @@ var banana_pulse: Tween
 
 func _ready() -> void:
 	battle.rule_id = rule_id
-	battle.setup(level_id, snapshot, DailyConfig.battle_level(challenge), save.best if campaign else 0)
+	battle.setup(level_id, snapshot, DailyConfig.battle_level(challenge), save.best if campaign else 0,
+		save.warehouse_tier if campaign else 0)
 	add_child(battle)
 	header.level_id = level_id
 	header.battle = battle
 	header.has_boss = DailyConfig.uses_boss(challenge)
+	header.daily = not challenge.is_empty()
 	add_child(header)
 	header.pause_requested.connect(_pause)
 	var map := Control.new()
@@ -58,14 +59,14 @@ func _ready() -> void:
 	map.clip_contents = true
 	add_child(map)
 	board.battle = battle
+	board.warehouse_tier = battle.warehouse_tier
 	if challenge.is_empty():
-		board.warehouse_tier = Prep.warehouse(save.best)
 		board.appearance = rule_scores.appearance(save.appearance)
 	map.add_child(board)
 	map.gui_input.connect(_map_input)
 	map.mouse_exited.connect(func() -> void: board.hovering = false)
 	_landmark(map, "林口", battle.level.route[0] + Vector2(-25, -64))
-	_landmark(map, "蕉仓", battle.level.route.back() + Vector2(-24, 71))
+	_landmark(map, "蕉仓", battle.level.route.back() + Vector2(-19, 40))
 
 	dock.battle = battle
 	dock.position = Vector2(1010, 23)
@@ -112,9 +113,9 @@ func _map_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion:
 		board.hovering = true
-		board.pointer = event.position
+		board.pointer = board.get_transform().affine_inverse() * event.position
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		var point: Vector2 = event.position
+		var point: Vector2 = board.get_transform().affine_inverse() * event.position
 		board.hovering = true
 		board.pointer = point
 		if chosen != "":

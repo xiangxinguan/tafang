@@ -3,6 +3,8 @@ extends Marker2D
 const GLOW := preload("res://assets/landscape/warehouse_glow.png")
 const EDGE := Color("#2c2632")
 const Rules := preload("res://data/rule_challenges.gd")
+const LIGHT_COLORS := {&"amber_lamp": Color("#ffa64d"), &"jade_lamp": Color("#99f8b1"),
+	&"peach_lamp": Color("#ffc0c9"), &"river_lamps": Color("#9bdcff")}
 
 @export var slot: StringName
 var _lights: Array[Sprite2D] = []
@@ -31,7 +33,9 @@ func _ready() -> void:
 func _refresh() -> void:
 	if not _lights.is_empty():
 		_lights[0].visible = item != &""
-		_lights[1].visible = item == &"moon_lamps"
+		_lights[1].visible = item in [&"moon_lamps", &"river_lamps"]
+		for light in _lights:
+			light.modulate = LIGHT_COLORS.get(item, Color.WHITE)
 	queue_redraw()
 
 
@@ -39,33 +43,19 @@ func _draw() -> void:
 	if item == &"":
 		return
 	match slot:
-		&"roof": _roof()
 		&"plaque": _plaque()
 		&"lamp":
 			_lamp(0.0)
-			if item == &"moon_lamps":
+			if item in [&"moon_lamps", &"river_lamps"]:
 				_lamp(-68.0)
-
-
-func _roof() -> void:
-	var moon := item == &"moon_roof"
-	var roof := PackedVector2Array([Vector2(-46, 20), Vector2(-31, -1), Vector2(0, -16),
-		Vector2(33, -2), Vector2(45, 19), Vector2(0, 27)])
-	draw_colored_polygon(roof, Color("#343b74") if moon else Color("#456a35"))
-	roof.append(roof[0])
-	draw_polyline(roof, EDGE, 2.6, true)
-	for side in [-1, 1]:
-		for i in range(1, 7):
-			var t := float(i) / 7
-			var ridge := PackedVector2Array([Vector2(side * t * 31, -14 + t * 12),
-				Vector2(side * (4 + t * 31), 1 + t * 4), Vector2(side * t * 44, 24 - t * 5)])
-			draw_polyline(ridge, Color("#a9b8fa") if moon else Color("#a9c766"), 2.3, true)
-	draw_line(Vector2(-25, -3), Vector2(0, -15), Color("#e5d29c"), 1.4, true)
 
 
 func _plaque() -> void:
 	if Rules.MODES.has(item):
 		_rule_plaque()
+		return
+	if item == &"leaf_plaque" or item == &"sun_plaque":
+		_emblem_plaque()
 		return
 	var stone := item == &"stone_plaque"
 	var moon := item == &"moon_plaque"
@@ -79,6 +69,20 @@ func _plaque() -> void:
 		for x in [-6.0, 0.0, 6.0]:
 			draw_line(Vector2(x - 1, 7), Vector2(x + 2, 1), Color("#cfe2cc") if stone
 				else Color("#efd08e"), 1.9, true)
+
+
+func _emblem_plaque() -> void:
+	var leaf := item == &"leaf_plaque"
+	var banner := PackedVector2Array([Vector2(-13, -2), Vector2(13, -2),
+		Vector2(11, 8), Vector2(0, 13), Vector2(-11, 8)])
+	draw_colored_polygon(banner, Color("#285e42") if leaf else Color("#9a5329"))
+	banner.append(banner[0])
+	draw_polyline(banner, Color("#e6bc76"), 1.5, true)
+	if leaf:
+		draw_colored_polygon(PackedVector2Array([Vector2(-7, 7), Vector2(2, 0),
+			Vector2(8, 1), Vector2(3, 7)]), Color("#c5ef92"))
+	else:
+		draw_circle(Vector2(0, 4), 3.2, Color("#ffdb84"), true, -1.0, true)
 
 
 func _rule_plaque() -> void:
@@ -100,9 +104,11 @@ func _rule_plaque() -> void:
 
 func _lamp(x: float) -> void:
 	var origin := Vector2(x, 4)
-	var amber := item == &"amber_lamp"
 	draw_line(origin - Vector2(0, 11), origin, Color("#ae8e68"), 2.2, true)
-	draw_rect(Rect2(origin - Vector2(6, 1), Vector2(12, 16)), EDGE)
-	draw_rect(Rect2(origin - Vector2(4, -1), Vector2(8, 12)),
-		Color("#ffa64d") if amber else Color("#ffe192"))
+	if item in [&"jade_lamp", &"peach_lamp", &"river_lamps"]:
+		draw_circle(origin + Vector2(0, 6), 7.0, EDGE, true, -1.0, true)
+		draw_circle(origin + Vector2(0, 6), 5.2, LIGHT_COLORS[item], true, -1.0, true)
+	else:
+		draw_rect(Rect2(origin - Vector2(6, 1), Vector2(12, 16)), EDGE)
+		draw_rect(Rect2(origin - Vector2(4, -1), Vector2(8, 12)), LIGHT_COLORS.get(item, Color("#ffe192")))
 	draw_line(origin + Vector2(-4, 8), origin + Vector2(4, 8), Color("#b77648"), 1.6, true)

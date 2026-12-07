@@ -2,9 +2,10 @@ extends Node
 
 signal updated(state: int, schedule: Dictionary)
 
-enum State { LOADING, READY, CACHED, NO_SCHEDULE, OFFLINE_EMPTY, ERROR }
+enum State { LOADING, READY, CACHED, BUILT_IN }
 
 const Config := preload("res://scripts/services/daily_config.gd")
+const Garden := preload("res://data/daily_garden.gd")
 const CACHE_PATH := "user://daily_schedule.json"
 
 var request := HTTPRequest.new()
@@ -20,8 +21,8 @@ func refresh() -> void:
 	updated.emit(State.LOADING, {})
 	var endpoint := OS.get_environment("TAFANG_DAILY_CHALLENGE_URL")
 	if endpoint.is_empty():
-		endpoint = ProjectSettings.get_setting("daily_challenge/endpoint")
-	if request.request(endpoint) != OK:
+		endpoint = ProjectSettings.get_setting("daily_challenge/endpoint", "")
+	if endpoint.strip_edges().is_empty() or request.request(endpoint) != OK:
 		_offline(Config.today())
 
 
@@ -34,11 +35,11 @@ func _received(result: int, status: int, _headers: PackedStringArray, body: Pack
 	if status == 404 and typeof(payload) == TYPE_DICTIONARY and payload.get("error") == "no_schedule":
 		if FileAccess.file_exists(CACHE_PATH):
 			DirAccess.remove_absolute(CACHE_PATH)
-		updated.emit(State.NO_SCHEDULE, {})
+		updated.emit(State.BUILT_IN, Garden.schedule(date))
 		return
 	var schedule := Config.parse(payload, date) if status == 200 else {}
 	if schedule.is_empty():
-		updated.emit(State.ERROR, {})
+		_offline(date)
 		return
 	var file := FileAccess.open(CACHE_PATH, FileAccess.WRITE)
 	if file:
@@ -52,4 +53,7 @@ func _offline(date: String) -> void:
 	if FileAccess.file_exists(CACHE_PATH):
 		payload = JSON.parse_string(FileAccess.get_file_as_string(CACHE_PATH))
 	var schedule := Config.parse(payload, date)
-	updated.emit(State.OFFLINE_EMPTY if schedule.is_empty() else State.CACHED, schedule)
+	if schedule.is_empty():
+		updated.emit(State.BUILT_IN, Garden.schedule(date))
+	else:
+		updated.emit(State.CACHED, schedule)

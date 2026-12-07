@@ -8,43 +8,65 @@ const Save := preload("res://scripts/save/campaign_save.gd")
 const Style := preload("res://scripts/ui/orchard_style.gd")
 const Preview := preload("res://scripts/ui/warehouse_preview.gd")
 const Medal := preload("res://scripts/ui/campaign_medal.gd")
-const Rules := preload("res://data/rule_challenges.gd")
 const Scores := preload("res://scripts/save/rule_scores.gd")
-const Piece := preload("res://scripts/ui/warehouse_piece.gd")
+const Wardrobe := preload("res://scripts/ui/orchard_wardrobe.gd")
+const WalletDialog := preload("res://scripts/ui/orchard_wallet_dialog.gd")
 
 var save: Save
 var rules: Scores
 var preview := Preview.new()
-var _options: Dictionary[StringName, OptionButton]
-var _appearance_tab: Button
-var _module_tab: Button
-var _appearance_panel: Panel
+var _wardrobe := Wardrobe.new()
 var _module_panel: Panel
+var _warehouse_card: Panel
+var _monkey_card: Panel
+var _tabs: Array[Button] = []
+var _gold: Button
+var _capacity: Label
+var _upgrade_hint: Label
+var _strengthen: Button
 
 
 func _ready() -> void:
 	Style.box(self, Rect2(0, 0, 1280, 720), Color("#38544c"))
 	Style.box(self, Rect2(58, 42, 1164, 636), Style.WOOD, 24, Style.EDGE, 7)
 	Style.outline(Style.label(self, "我的蕉园", Vector2(86, 66), 49))
-	Style.button(self, "返回首页", Rect2(1013, 68, 174, 54)).pressed.connect(back_requested.emit)
-	var tier := Prep.warehouse(save.best)
-	Style.box(self, Rect2(86, 146, 474, 360), Style.EDGE, 11)
+	Style.button(self, "返回主菜单", Rect2(1013, 68, 174, 54)).pressed.connect(back_requested.emit)
+	_gold = Style.button(self, "", Rect2(799, 68, 196, 54), "blue")
+	_gold.pressed.connect(func() -> void: WalletDialog.show_in(self, save))
+	Style.box(self, Rect2(86, 146, 474, 284), Style.EDGE, 11)
 	preview.position = Vector2(92, 152)
-	preview.size = Vector2(462, 348)
-	preview.tier = tier
+	preview.size = Vector2(462, 272)
+	preview.tier = save.warehouse_tier
 	add_child(preview)
-	preview.barn.appearance = rules.appearance(save.appearance)
-	Style.outline(Style.label(preview, Prep.WAREHOUSES[tier], Vector2(19, 21), 30))
+	_build_upgrade()
 	_show_rewards()
-	_appearance_tab = Style.button(self, "外观装配", Rect2(588, 146, 154, 52))
-	_module_tab = Style.button(self, "功能模块", Rect2(753, 146, 154, 52))
-	_appearance_panel = Style.box(self, Rect2(588, 215, 600, 423), Style.PAPER, 17, Style.EDGE, 5)
+	for i in 3:
+		var tab := Style.button(self, ["蕉仓装饰", "猴塔装饰", "功能模块"][i],
+			Rect2(588 + i * 174, 146, 162, 52))
+		tab.pressed.connect(_show_tab.bind(i))
+		_tabs.append(tab)
+	var paper := Style.box(self, Rect2(588, 215, 600, 423), Style.PAPER, 17, Style.EDGE, 5)
+	_wardrobe.save = save
+	_wardrobe.rules = rules
+	_wardrobe.preview = preview
+	paper.add_child(_wardrobe)
+	_wardrobe.changed.connect(_refresh_balance)
 	_module_panel = Style.box(self, Rect2(588, 215, 600, 423), Style.PAPER, 17, Style.EDGE, 5)
-	_appearance_tab.pressed.connect(_show_modules.bind(false))
-	_module_tab.pressed.connect(_show_modules.bind(true))
-	_build_appearance()
 	_build_modules()
-	_show_modules(false)
+	_refresh_balance()
+	_show_tab(0)
+
+
+func _build_upgrade() -> void:
+	_warehouse_card = Style.box(self, Rect2(86, 438, 474, 75), Style.PAPER, 12, Style.EDGE)
+	_capacity = Style.label(_warehouse_card, "", Vector2(18, 8), 21, Style.INK)
+	_upgrade_hint = Style.label(_warehouse_card, "", Vector2(18, 40), 15, Style.INK)
+	_strengthen = Style.button(_warehouse_card, "", Rect2(249, 11, 209, 52), "green")
+	_strengthen.name = "Strengthen"
+	_strengthen.pressed.connect(_strengthen_warehouse)
+	_monkey_card = Style.box(self, Rect2(86, 438, 474, 75), Style.PAPER, 12, Style.EDGE)
+	Style.label(_monkey_card, "配件随猴塔进关", Vector2(18, 8), 21, Style.INK)
+	Style.label(_monkey_card, "每种猴塔可分别装备一件配件", Vector2(18, 40), 16, Style.INK)
 
 
 func _show_rewards() -> void:
@@ -64,98 +86,68 @@ func _show_rewards() -> void:
 		rewards.add_child(medal)
 
 
-func _build_appearance() -> void:
-	var index := 0
-	for slot: StringName in Cosmetics.SLOTS:
-		var group: Dictionary = Cosmetics.SLOTS[slot]
-		var at := Vector2(23 + (index % 2) * 288, 17 + floori(index / 2.0) * 101)
-		Style.label(_appearance_panel, group.name, at, 21, Style.INK)
-		var select := OptionButton.new()
-		select.name = slot
-		select.position = at + Vector2(0, 30)
-		select.custom_minimum_size = Vector2(263, 52)
-		select.add_theme_font_size_override("font_size", 18)
-		for state in ["normal", "hover", "pressed"]:
-			var tone := Color("#e9d5aa") if state == "normal" else Color("#ffedc7")
-			select.add_theme_stylebox_override(state, Style.surface(tone, 8, Style.WOOD, 0))
-		for color in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			select.add_theme_color_override(color, Style.INK)
-		select.add_item("原样")
-		select.set_item_metadata(0, &"")
-		for item: StringName in group.items:
-			var limit := Cosmetics.threshold(item)
-			var unlocked := save.total_stars() >= limit
-			var title: String = group.items[item]
-			select.add_item(title if unlocked else "%s  ·  %d 星" % [title, limit])
-			select.set_item_metadata(select.item_count - 1, item)
-			select.set_item_disabled(select.item_count - 1, not unlocked)
-		if slot == &"plaque":
-			for key: StringName in Rules.MODES:
-				select.add_item(Rules.MODES[key].reward)
-				select.set_item_metadata(select.item_count - 1, key)
-				select.set_item_disabled(select.item_count - 1, not rules.best(key).completed)
-		_appearance_panel.add_child(select)
-		select.item_selected.connect(_equip.bind(slot))
-		_options[slot] = select
-		index += 1
-	var moon := Style.button(_appearance_panel, "装备月夜蕉仓整套", Rect2(23, 336, 266, 55), "blue")
-	moon.disabled = save.total_stars() < Cosmetics.threshold(&"campaign_badge")
-	moon.tooltip_text = "累计 18 星解锁"
-	moon.pressed.connect(func() -> void:
-		if save.equip_moon():
-			rules.equip_plaque(&"")
-			_refresh_choices())
-	var collected := 0
-	for key: StringName in Rules.MODES:
-		collected += int(rules.best(key).completed)
-	Style.label(_appearance_panel, "挑战门牌  %d / 3" % collected, Vector2(326, 350), 21, Style.INK)
-	var x := 350
-	for key: StringName in Rules.MODES:
-		var mark := Piece.new()
-		mark.slot = &"plaque"
-		mark.item = key
-		mark.position = Vector2(x, 386)
-		mark.modulate.a = 1.0 if rules.best(key).completed else .28
-		_appearance_panel.add_child(mark)
-		x += 58
-	_refresh_choices()
-
-
-func _equip(index: int, slot: StringName) -> void:
-	var item: StringName = _options[slot].get_item_metadata(index)
-	if slot == &"plaque" and Rules.MODES.has(item):
-		rules.equip_plaque(item)
-	elif save.equip_appearance(slot, item) and slot == &"plaque" and rules.plaque != &"":
-		rules.equip_plaque(&"")
-	preview.barn.appearance = rules.appearance(save.appearance)
-
-
-func _refresh_choices() -> void:
-	var look := rules.appearance(save.appearance)
-	preview.barn.appearance = look
-	for slot: StringName in _options:
-		var select := _options[slot]
-		for i in select.item_count:
-			if select.get_item_metadata(i) == look.get(slot, &""):
-				select.select(i)
-				break
-
-
 func _build_modules() -> void:
-	var row := 24
+	Style.label(_module_panel, "首波前用本局椰壳币选装 · 每波至多触发一次", Vector2(24, 16), 18, Style.INK)
+	var row := 57
 	for key: StringName in Prep.MODULES:
 		var item: Dictionary = Prep.MODULES[key]
-		var heading: String = "%s  ·  %d 币" % [item.name, item.price] if save.best >= item.clear \
-			else "%s  ·  首通第 %d 关开放" % [item.name, item.clear]
-		Style.label(_module_panel, heading, Vector2(25, row), 24, Style.INK)
-		var description := Style.label(_module_panel, item.detail, Vector2(25, row + 38), 18, Style.INK)
+		Style.box(_module_panel, Rect2(15, row, 570, 107), Color("#e8d5ac"), 9, Color("#bd9d73"))
+		Style.label(_module_panel, "%s  ·  %d 币" % [item.name, item.price], Vector2(27, row + 9), 22, Style.INK)
+		Style.label(_module_panel, "已开放" if save.best >= item.clear else "首通第 %d 关开放" % item.clear,
+			Vector2(252, row + 12), 17, Color("#68523d"))
+		var description := Style.label(_module_panel, "", Vector2(27, row + 45), 17, Style.INK)
 		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		description.size.x = 538
-		row += 125
+		description.size.x = 424
+		description.text = item.detail
+		var demo := Style.button(_module_panel, "试演", Rect2(469, row + 26, 103, 53), "blue")
+		demo.pressed.connect(_demonstrate.bind(key))
+		row += 111
 
 
-func _show_modules(value: bool) -> void:
-	_module_panel.visible = value
-	_appearance_panel.visible = not value
-	_module_tab.self_modulate = Color("#d3e6a1") if value else Color.WHITE
-	_appearance_tab.self_modulate = Color.WHITE if value else Color("#d3e6a1")
+func _demonstrate(key: StringName) -> void:
+	preview.demonstrate(key, Prep.MODULES[key].name)
+
+
+func _strengthen_warehouse() -> void:
+	if save.upgrade_warehouse():
+		_refresh_balance()
+		var tier := save.warehouse_tier
+		preview.barn.tier = tier
+		preview.barn.appearance = rules.appearance(save.appearance)
+		preview.show_warehouse(Prep.WAREHOUSES[tier], true)
+
+
+func _refresh_balance() -> void:
+	_gold.text = "蕉园金币  %d" % save.wallet.balance
+	if _wardrobe.is_visible_in_tree():
+		_wardrobe.refresh()
+	var tier := save.warehouse_tier
+	_capacity.text = "蕉仓容量    %d 串" % Prep.CAPACITIES[tier]
+	var next := tier + 1
+	if next >= Prep.WAREHOUSES.size():
+		_upgrade_hint.text = "新开战役按此容量满仓"
+		_strengthen.text = "已升至最高级"
+		_strengthen.disabled = true
+		return
+	var price: int = Prep.UPGRADE_PRICES[next]
+	var locked := save.best < int(Prep.UPGRADE_CLEARS[next])
+	_strengthen.disabled = locked or save.wallet.balance < price
+	_upgrade_hint.text = "首通第 %d 关后可升级" % Prep.UPGRADE_CLEARS[next] if locked \
+		else "升至 %d 串 · 新战役生效" % Prep.CAPACITIES[next]
+	if not locked and save.wallet.balance < price:
+		_upgrade_hint.text = "还差 %d 蕉园金币" % (price - save.wallet.balance)
+	_strengthen.text = "%s  %d 金币" % [Prep.WAREHOUSES[next], price]
+
+
+func _show_tab(index: int) -> void:
+	_wardrobe.get_parent().visible = index != 2
+	_module_panel.visible = index == 2
+	_warehouse_card.visible = index != 1
+	_monkey_card.visible = index == 1
+	for i in _tabs.size():
+		_tabs[i].self_modulate = Color("#d3e6a1") if i == index else Color.WHITE
+	if index == 2:
+		preview.barn.appearance = rules.appearance(save.appearance)
+		preview.show_warehouse(Prep.WAREHOUSES[save.warehouse_tier])
+	else:
+		_wardrobe.show_category(index == 1)

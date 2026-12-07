@@ -122,10 +122,17 @@ func _draw() -> void:
 		var valid := affordable and battle.space_free(pointer)
 		var tint := Color("#eaffbb") if valid else Color("#ff746c")
 		var rect := Ground.square(at).grow(-2)
+		if valid:
+			_range(at, build_kind)
 		draw_rect(rect, Color(tint, 0.30))
 		draw_rect(rect, tint, false, 3, true)
 		if valid:
-			_range(at, build_kind)
+			draw_arc(at, 12, 0, TAU, 24, Color("#eaf9ba"), 1.5, true)
+			draw_circle(at, 2.3, Color("#fff9d1"), true, -1.0, true)
+			var portrait := Art.texture("towers", build_kind)
+			if portrait:
+				draw_texture_rect(portrait, Rect2(at + Vector2(-22, -40), Vector2(44, 44)), false,
+					Color(1, 1, 1, 0.68))
 		else:
 			draw_line(at - Vector2(7,7), at + Vector2(7,7), tint, 3, true)
 			draw_line(at - Vector2(7,-7), at + Vector2(7,-7), tint, 3, true)

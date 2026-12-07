@@ -12,7 +12,7 @@ const DailyScores := preload("res://scripts/save/daily_scores.gd")
 const AudioSettings := preload("res://scripts/ui/audio_settings.gd")
 const Mix := preload("res://scripts/audio/audio_manager.gd")
 const OrchardPage := preload("res://scripts/ui/orchard_page.gd")
-const Prep := preload("res://data/orchard_prep.gd")
+const Menu := preload("res://scripts/ui/game_menu.gd")
 const Rules := preload("res://data/rule_challenges.gd")
 const RulePage := preload("res://scripts/ui/rule_page.gd")
 const RuleScores := preload("res://scripts/save/rule_scores.gd")
@@ -25,9 +25,9 @@ var current: Control
 
 
 func _ready() -> void:
-	get_window().title = "猴子塔防 · 六关高清版"
+	get_window().title = "猴子塔防"
 	theme = Style.THEME
-	_home()
+	_title_screen()
 
 
 func _show(page: Control) -> void:
@@ -47,25 +47,25 @@ func _background(page: Control, offset: float) -> void:
 	page.add_child(island)
 
 
-func _home() -> void:
-	var page := Control.new()
+func _title_screen() -> void:
+	var page := Menu.new()
+	page.title_only = true
+	page.enter_requested.connect(_home)
 	_show(page)
-	_background(page, 97)
-	Style.box(page, Rect2(67, 129, 632, 468), Style.WOOD, 28, Style.EDGE, 9)
-	var icon := TextureRect.new()
-	icon.texture = preload("res://assets/icon.png")
-	icon.position = Vector2(542, 168)
-	icon.size = Vector2(111, 111)
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	page.add_child(icon)
-	Style.label(page, "猴子塔防", Vector2(108, 183), 77)
-	Style.label(page, "布下猴塔，追回被偷走的香蕉。", Vector2(114, 309), 29)
-	Style.button(page, "开始战役", Rect2(111, 421, 302, 70), "green").pressed.connect(_level_select)
-	DailyPage.entry_on(page, Rect2(429, 421, 222, 70)).pressed.connect(_daily)
-	Style.button(page, "音量设置", Rect2(111, 510, 150, 52)).pressed.connect(_audio_settings.bind(page))
-	Style.button(page, "我的蕉园", Rect2(277, 510, 181, 52)).pressed.connect(_orchard)
-	Style.button(page, "规则挑战", Rect2(472, 510, 179, 52)).pressed.connect(_rules)
+
+
+func _home() -> void:
+	var page := Menu.new()
+	page.save = save
+	page.appearance = rule_scores.appearance(save.appearance)
+	page.title_requested.connect(_title_screen)
+	page.campaign_requested.connect(_level_select)
+	page.continue_requested.connect(func() -> void: _start(int(save.pending.level), save.pending))
+	page.daily_requested.connect(_daily)
+	page.rules_requested.connect(_rules)
+	page.orchard_requested.connect(_orchard)
+	page.audio_requested.connect(_audio_settings.bind(page))
+	_show(page)
 
 
 func _rules() -> void:
@@ -122,6 +122,7 @@ func _start_daily(schedule: Dictionary) -> void:
 	screen.snapshot = {}
 	screen.challenge = schedule
 	screen.daily_scores = daily_scores
+	screen.save = save
 	screen.quit_requested.connect(_daily)
 	screen.replay_requested.connect(_start_daily.bind(schedule))
 	_show(screen)
@@ -132,7 +133,7 @@ func _level_select() -> void:
 	_show(page)
 	_background(page, 112)
 	Style.label(page, "竹林溪谷战役", Vector2(61, 34), 51)
-	Style.button(page, "返回首页", Rect2(1038, 43, 176, 55)).pressed.connect(_home)
+	Style.button(page, "返回主菜单", Rect2(1038, 43, 176, 55)).pressed.connect(_home)
 	for i in Data.LEVELS.size():
 		_level_card(page, i)
 	if not save.pending.is_empty():
@@ -152,12 +153,22 @@ func _level_card(page: Control, index: int) -> void:
 		"green" if unlocked else "")
 	pin.pressed.connect(func() -> void:
 		Preview.show_in(page, index + 1, unlocked, _start.bind(index + 1, {}),
-			Prep.warehouse(save.best), rule_scores.appearance(save.appearance)))
-	var label := Style.label(page, info.name + ("  ·  已通关" if index < save.best else ""),
+			save.warehouse_tier, rule_scores.appearance(save.appearance)))
+	var label := Style.label(page, info.name,
 		at + Vector2(-112, 34), 21)
 	label.size.x = 224
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Style.outline(label)
+	var earned := save.stars(index + 1)
+	Style.box(page, Rect2(at + Vector2(-62, 63), Vector2(124, 26)), Color("#263b30ed"), 8)
+	var stars := Style.label(page, "★".repeat(earned) + "☆".repeat(3 - earned) + "  %d/3" % earned,
+		at + Vector2(-89, 63), 18)
+	stars.name = "Level%dStars" % (index + 1)
+	stars.size.x = 178
+	stars.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stars.add_theme_color_override("font_color", Color("#ffe090") if unlocked else Color("#cdd0b4"))
+	stars.add_theme_color_override("font_outline_color", Color("#2a3023"))
+	stars.add_theme_constant_override("outline_size", 4)
 
 
 func _start(id: int, snapshot: Dictionary) -> void:

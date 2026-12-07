@@ -19,6 +19,7 @@ class HudIcon extends Node2D:
 
 var level_id: int
 var has_boss := false
+var daily := false
 var battle: Battle
 var pause_button: Button
 var banana_hud: Label
@@ -26,7 +27,7 @@ var coins_hud: Label
 var wave_hud: Label
 var boss_mount: Control
 var boss_bar: BossBar
-var recovery_goal: Label
+var challenge_goal: Label
 
 
 func _ready() -> void:
@@ -64,9 +65,9 @@ func _create_hud() -> void:
 		boss_bar = BossBar.new()
 		boss_bar.battle = battle
 		boss_mount.add_child(boss_bar)
-	if battle.rule_id == &"mist":
-		recovery_goal = Style.label(boss_mount, "", Vector2(29, 8), 25)
-		Style.outline(recovery_goal)
+	if battle.rule_id in [&"mist", &"bridges"] or (daily and not boss_bar):
+		challenge_goal = Style.label(boss_mount, "", Vector2(29, 8), 25)
+		Style.outline(challenge_goal)
 	wave_hud = _value(Vector2(783, 31))
 	pause_button = Style.button(self, "Ⅱ", Rect2(931, 22, 59, 53), "blue", false)
 	pause_button.tooltip_text = "暂停"
@@ -74,11 +75,17 @@ func _create_hud() -> void:
 
 
 func refresh() -> void:
-	banana_hud.text = "%d / %d" % [battle.bananas, Data.BANANAS]
+	banana_hud.text = "%d / %d" % [battle.bananas, battle.capacity]
 	coins_hud.text = str(battle.coins)
 	wave_hud.text = "波次 %d/%d" % [mini(battle.wave + 1, battle.level.waves.size()), battle.level.waves.size()]
-	if recovery_goal:
-		recovery_goal.text = "追回 %d / %d" % [battle.recovered, Rules.MODES.mist.recover]
+	if challenge_goal:
+		match battle.rule_id:
+			&"mist":
+				challenge_goal.text = "已追回 %d / %d 串" % [battle.recovered, Rules.MODES.mist.recover]
+			&"bridges":
+				challenge_goal.text = "场上猴塔 %d / %d" % [battle.towers.size(), battle.tower_limit]
+			_:
+				challenge_goal.text = "每日守园"
 
 
 func _value(pos: Vector2, icon := "") -> Label:

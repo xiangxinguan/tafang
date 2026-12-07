@@ -10,6 +10,7 @@ const Terrain := preload("res://scripts/ui/orchard_terrain.gd")
 const Config := preload("res://scripts/services/daily_config.gd")
 const Client := preload("res://scripts/services/daily_challenge_client.gd")
 const Scores := preload("res://scripts/save/daily_scores.gd")
+const Wallet := preload("res://scripts/save/orchard_wallet.gd")
 const WaveList := preload("res://scripts/ui/daily_wave_list.gd")
 const Medal := preload("res://scripts/ui/campaign_medal.gd")
 
@@ -39,7 +40,7 @@ static func entry_on(parent: Control, area: Rect2) -> Button:
 	for state_name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		entry.add_theme_color_override(state_name, Style.CREAM)
 	var seal := Node2D.new()
-	seal.position = Vector2(35, 35)
+	seal.position = Vector2(35, area.size.y * 0.5)
 	seal.scale = Vector2.ONE * .57
 	entry.add_child(seal)
 	seal.add_child(Medal.new())
@@ -53,7 +54,7 @@ func _ready() -> void:
 	Style.label(card, "每日守园", Vector2(48, 25), 42)
 	header_date = Style.label(card, "", Vector2(390, 35), 25)
 	Style.outline(header_date)
-	Style.button(card, "返回首页", Rect2(881, 23, 176, 55)).pressed.connect(
+	Style.button(card, "返回主菜单", Rect2(881, 23, 176, 55)).pressed.connect(
 		func() -> void: return_requested.emit())
 	add_child(client)
 	client.updated.connect(_render)
@@ -70,57 +71,51 @@ func _render(status: int, schedule: Dictionary) -> void:
 	body.size = Vector2(1088, 624)
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(body)
-	match state:
-		Client.State.READY, Client.State.CACHED:
-			_schedule(schedule)
-		Client.State.LOADING:
-			_message("正在查询今日排期")
-		Client.State.NO_SCHEDULE:
-			_message("今日暂无挑战")
-		Client.State.OFFLINE_EMPTY:
-			_message("离线 · 今日暂无缓存")
-			Style.button(body, "进入普通战役", Rect2(413, 383, 262, 63), "green").pressed.connect(
-				func() -> void: campaign_requested.emit())
-		Client.State.ERROR:
-			_message("排期查询失败")
-			Style.button(body, "重新查询", Rect2(413, 383, 262, 63), "green").pressed.connect(client.refresh)
+	if state == Client.State.LOADING:
+		Style.box(body, Rect2(243, 202, 602, 150), Color("#975b2d"), 19, Style.EDGE, 6)
+		Style.label(body, "正在查询今日排期…", Vector2(382, 250), 36)
+	else:
+		_show_schedule(schedule)
 
 
-func _message(message: String) -> void:
-	Style.box(body, Rect2(243, 202, 602, 150), Color("#975b2d"), 19, Style.EDGE, 6)
-	var text := Style.label(body, message, Vector2(252, 250), 38)
-	text.size.x = 584
-	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-
-
-func _schedule(schedule: Dictionary) -> void:
+func _show_schedule(schedule: Dictionary) -> void:
 	var level_id: int = schedule.level_id
 	var level: Dictionary = Data.LEVELS[level_id - 1]
-	var available := level_id <= unlocked_through
-	Style.box(body, Rect2(27, 99, 1034, 412), Style.PAPER, 16, Style.EDGE, 3)
-	Style.label(body, "第 %d 关  %s" % [level_id, level.name], Vector2(52, 119), 30, Style.INK)
+	var built_in := state == Client.State.BUILT_IN
+	Style.box(body, Rect2(27, 99, 385, 412), Style.PAPER, 16, Style.EDGE, 3)
+	Style.label(body, "今日地图 · %s" % level.name, Vector2(51, 120), 28, Style.INK)
 	var map := Terrain.new()
 	map.level_id = level_id
 	map.route = PackedVector2Array(level.route)
 	map.position = Vector2(53, 177)
 	map.scale = Vector2.ONE * .345
 	body.add_child(map)
-	Style.label(body, level.terrain, Vector2(53, 377), 20, Style.INK)
-	Style.label(body, "初始椰壳币   %d" % schedule.initial_coins, Vector2(53, 416), 22, Style.INK)
-	var best := scores.best(schedule.date, schedule.config_version)
-	Style.label(body, "今日最佳保蕉   %s" % ("%d / 20 串" % best if best > 0 else "待通关"),
-		Vector2(53, 456), 22, Style.INK)
+	Style.label(body, "开局 %d 串香蕉 · %d 椰壳币" % [Data.BANANAS, schedule.initial_coins],
+		Vector2(53, 378), 21, Style.INK)
+	var best := scores.best(schedule.date, schedule.config_version, built_in)
+	var record := "%d / %d 串" % [best, Data.BANANAS] if best > 0 else "尚未通关"
+	Style.label(body, "今日最佳保蕉  %s" % record, Vector2(53, 429), 21, Style.INK)
 
-	Style.label(body, "波次预览  ·  %d 波" % schedule.waves.size(), Vector2(421, 122), 25, Style.INK)
+	Style.box(body, Rect2(428, 99, 633, 412), Style.PAPER, 16, Style.EDGE, 3)
+	Style.label(body, "守园目标", Vector2(449, 118), 26, Style.INK)
+	Style.label(body, "守完全部波次，至少保住 1 串香蕉。", Vector2(449, 158), 22, Style.INK)
+	Style.label(body, "通关 +%d 蕉园金币  ·  失守 +%d 蕉园金币" % [Wallet.WIN, Wallet.LOSS],
+		Vector2(449, 195), 20, Color("#6a4b24"))
+	Style.label(body, "来袭动物  ·  %d 波" % schedule.waves.size(), Vector2(449, 235), 22, Style.INK)
 	var list := WaveList.new()
 	list.waves = schedule.waves
-	list.position = Vector2(421, 174)
-	list.size = Vector2(620, 310)
+	list.position = Vector2(448, 273)
+	list.size = Vector2(602, 216)
 	body.add_child(list)
+	var source := "今日联机排期"
 	if state == Client.State.CACHED:
-		Style.label(body, "离线 · 使用今日排期", Vector2(53, 551), 22, Style.CREAM)
-	if available:
-		Style.button(body, "开始挑战", Rect2(806, 533, 250, 63), "green").pressed.connect(
+		source = "离线 · 使用今日联机缓存"
+	elif built_in:
+		source = "内置排期 · 可离线游玩"
+	Style.label(body, source, Vector2(53, 538), 22)
+	if built_in or level_id <= unlocked_through:
+		Style.label(body, "每日 00:00（上海时间）更换挑战", Vector2(53, 571), 18)
+		Style.button(body, "开始今日挑战", Rect2(806, 533, 250, 63), "green").pressed.connect(
 			func() -> void: play_requested.emit(schedule))
 	else:
 		var mark := LockMark.new()

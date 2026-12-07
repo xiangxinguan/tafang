@@ -24,8 +24,11 @@ func run() -> void:
 
 
 func prepare(save: Save, battle: Battle) -> bool:
-	save.finish(1, true, 20)
-	battle.setup(2, {}, {}, save.best)
+	save.finish(1, true, 20, 20, "first-clear")
+	if save.check_in("2026-12-07") != 45 or not save.buy_appearance(&"roof", &"moss_roof") \
+			or not save.upgrade_warehouse():
+		return false
+	battle.setup(2, {}, {}, save.best, save.warehouse_tier)
 	battle.checkpoint.connect(save.snapshot)
 	var start := battle.coins
 	if not battle.equip_module(&"bell"):
@@ -35,8 +38,15 @@ func prepare(save: Save, battle: Battle) -> bool:
 
 
 func resume(save: Save, battle: Battle) -> bool:
+	if save.wallet.balance != 100 or not save.owns(&"moss_roof") or save.check_in("2026-12-07") != 0:
+		return false
+	if save.wallet.check_in_status("2026-12-07") != Save.Wallet.CheckInStatus.CLAIMED:
+		return false
+	save.finish(1, true, 20, 20, "first-clear")
+	if save.wallet.balance != 100 or save.warehouse_tier != 1:
+		return false
 	battle.setup(2, save.pending, {}, save.best)
-	if battle.coins != 140 or battle.modules.selected != &"bell" or not battle.modules.locked:
+	if battle.coins != 140 or battle.capacity != 24 or battle.modules.selected != &"bell" or not battle.modules.locked:
 		return false
 	if battle.equip_module(&"lockbox"):
 		return false
