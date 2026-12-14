@@ -45,8 +45,8 @@ static func camera_for(view: SubViewport, span: float, elevation: float) -> Came
 	light_env.background_mode = Environment.BG_COLOR
 	light_env.background_color = Color(0, 0, 0, 0)
 	light_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	light_env.ambient_light_color = Color("#ffeedc")
-	light_env.ambient_light_energy = 0.68
+	light_env.ambient_light_color = Color("#e6ebff")
+	light_env.ambient_light_energy = 0.50
 	var camera := Camera3D.new()
 	camera.environment = light_env
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -56,13 +56,13 @@ static func camera_for(view: SubViewport, span: float, elevation: float) -> Came
 	camera.look_at_from_position(camera.position, Vector3.ZERO)
 	camera.current = true
 	var key := DirectionalLight3D.new()
-	key.rotation_degrees = Vector3(-42, -32, 0)
-	key.light_color = Color("#fff1d9")
-	key.light_energy = 0.91
+	key.rotation_degrees = Vector3(-43, -34, 0)
+	key.light_color = Color("#fff2e4")
+	key.light_energy = 1.02
 	view.add_child(key)
 	var rim := DirectionalLight3D.new()
-	rim.rotation_degrees = Vector3(-31, 150, 0)
-	rim.light_color = Color("#d4ecff")
-	rim.light_energy = 0.39
+	rim.rotation_degrees = Vector3(-30, 142, 0)
+	rim.light_color = Color("#bddbff")
+	rim.light_energy = 0.52
 	view.add_child(rim)
 	return camera

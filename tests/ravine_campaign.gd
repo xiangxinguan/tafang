@@ -26,6 +26,9 @@ func check(ok: bool, label: String) -> void:
 
 func run() -> void:
 	advanced_towers()
+	for id in range(1, Data.LEVELS.size() + 1):
+		check(Data.introduced_animals(id) == [Data.ANIMALS[id - 1]],
+			"stage %d lists its first-time animal even when it arrives in a later wave" % id)
 	var progress := TestSave.new()
 	progress.best = 3
 	progress.pending = {}

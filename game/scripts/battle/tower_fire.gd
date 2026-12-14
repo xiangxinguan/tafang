@@ -2,36 +2,48 @@ extends RefCounted
 
 const Data := preload("res://data/campaign.gd")
 const Animal := preload("res://scripts/battle/animal.gd")
+const Tactics := preload("res://data/tower_tactics.gd")
 
 
-static func pick(animals: Array[Animal], origin: Vector2, reach: float) -> Animal:
+static func pick(animals: Array[Animal], origin: Vector2, reach: float,
+		priority: StringName = Tactics.RESCUE) -> Animal:
 	var target: Animal
-	var best_group := -1
-	var best_distance := -INF
+	var best := Vector2(-INF, -INF)
+	var max_distance := reach * reach
 	for animal in animals:
-		if animal.health == 0 or origin.distance_squared_to(animal.position) > reach * reach:
+		var distance := origin.distance_squared_to(animal.position)
+		if animal.health == 0 or distance > max_distance:
 			continue
-		var group := 0
-		var distance := -animal.distance
-		if animal.carrying > 0:
-			group = 2
-		elif not animal.returning:
-			group = 1
-			distance = animal.distance
-		if group > best_group or (group == best_group and distance > best_distance):
-			best_group = group
-			best_distance = distance
+		var score := _score(animal, distance, priority)
+		if score.x > best.x or (score.x == best.x and score.y > best.y):
+			best = score
 			target = animal
 	return target
+
+
+static func _score(animal: Animal, distance: float, priority: StringName) -> Vector2:
+	match priority:
+		Tactics.VANGUARD:
+			return Vector2(0, -animal.distance) if animal.returning else Vector2(1, animal.distance)
+		Tactics.STRONG:
+			return Vector2(animal.health, -distance)
+		Tactics.NEAREST:
+			return Vector2(-distance, 0)
+	if animal.carrying > 0:
+		return Vector2(2, -animal.distance)
+	if not animal.returning:
+		return Vector2(1, animal.distance)
+	return Vector2(0, -animal.distance)
 
 
 static func attack(tower: Dictionary, animals: Array[Animal]) -> Dictionary:
 	var kind: String = tower.kind
 	var upgraded: bool = tower.upgraded
 	var origin: Vector2 = tower.position
-	var info: Dictionary = Data.MONKEYS[kind]
-	var reach := float(info.range) * Data.GRID
-	var target := pick(animals, origin, reach)
+	var branch: StringName = tower.get("specialization", &"")
+	var priority: StringName = tower.get("priority", Tactics.RESCUE)
+	var reach := Data.tower_range(kind, branch)
+	var target := pick(animals, origin, reach, priority)
 	if not target:
 		return {}
 	var targets: Array[Animal] = [target]
@@ -44,7 +56,8 @@ static func attack(tower: Dictionary, animals: Array[Animal]) -> Dictionary:
 			radius = (1.3 if upgraded else 1.0) * Data.GRID
 			targets = _within(animals, target.position, radius)
 		"net":
-			target.apply_slow(0.45 if upgraded else 0.30)
+			var net_slow := 0.45 if upgraded else 0.30
+			target.apply_slow(Tactics.CONTROL_NET_SLOW if branch == Tactics.CONTROL else net_slow)
 		"crossbow":
 			damage = 6 if upgraded else 4
 		"drum":
@@ -61,6 +74,11 @@ static func attack(tower: Dictionary, animals: Array[Animal]) -> Dictionary:
 			damage = 9 if upgraded else 6
 			radius = reach
 			targets = _within(animals, origin, reach)
+	if branch == Tactics.POWER:
+		damage += Tactics.bonus_damage(kind)
+	elif branch == Tactics.CONTROL and kind != "net":
+		for animal in targets:
+			animal.apply_slow(Tactics.CONTROL_SLOW)
 	return {"target": target, "targets": targets, "radius": radius, "damage": damage}
 
 

@@ -10,6 +10,8 @@ const Style := preload("res://scripts/ui/orchard_style.gd")
 const Data := preload("res://data/campaign.gd")
 const Art := preload("res://scripts/ui/orchard_art.gd")
 const Battle := preload("res://scripts/battle/orchard_battle.gd")
+const Tactics := preload("res://data/tower_tactics.gd")
+const TacticsPanel := preload("res://scripts/ui/tower_tactics_panel.gd")
 
 class Portrait extends Node2D:
 	var kind: String
@@ -34,6 +36,9 @@ var heading: Label
 var detail: Label
 var note: Label
 var tally: Label
+var tactics_button: Button
+var tactics: TacticsPanel
+var command_button: Button
 var _hovered := ""
 var _placing := ""
 var _selection := -1
@@ -56,11 +61,30 @@ func _ready() -> void:
 	upgrade_button.pressed.connect(func() -> void: upgrade_requested.emit())
 	sell_button = Style.button(self, "出售", Rect2(126, 103, 101, 54), "", false)
 	sell_button.add_theme_font_size_override("font_size", 17)
-	sell_button.tooltip_text = "返还建造和升级花费的 70%"
+	sell_button.tooltip_text = "返还建造、升级和专精花费的 70%"
 	sell_button.pressed.connect(func() -> void: sell_requested.emit())
+	tactics_button = Style.button(self, "战术", Rect2(168, 18, 58, 40), "blue")
+	tactics_button.name = "TacticsButton"
+	tactics_button.tooltip_text = "选择攻击目标或培养分支"
+	tactics_button.add_theme_font_size_override("font_size", 16)
+	tactics_button.pressed.connect(_toggle_tactics)
 	for index in Data.TOWERS.size():
 		_add_card(index)
-	tally = Style.label(self, "", Vector2(20, 525), 18)
+	tactics = TacticsPanel.new()
+	tactics.battle = battle
+	tactics.position = Vector2(11, 179)
+	tactics.hide()
+	add_child(tactics)
+	tally = Style.label(self, "", Vector2(20, 518), 17)
+	if battle.command_enabled:
+		command_button = Style.button(self, "", Rect2(13, 542, 220, 38), "blue")
+		command_button.name = "GardenCommand"
+		command_button.add_theme_font_size_override("font_size", 15)
+		command_button.add_theme_stylebox_override("disabled", Style.surface(Color("#384e53"), 8, Color("#263d41"), 1))
+		command_button.add_theme_color_override("font_disabled_color", Color("#dcebee"))
+		command_button.add_theme_constant_override("outline_size", 0)
+		command_button.tooltip_text = "场上动物减速 50%，持续 4 秒。每守完 3 波恢复 1 次，最多存 2 次。"
+		command_button.pressed.connect(battle.use_command)
 	action = Style.button(self, "开始守园", Rect2(13, 585, 108, 64), "green", false)
 	action.add_theme_font_size_override("font_size", 17)
 	action.pressed.connect(func() -> void: action_requested.emit())
@@ -100,6 +124,8 @@ func _center_label(card: Button, title: String, y: int, px: int) -> Label:
 
 
 func refresh(kind: String, index: int) -> void:
+	if index != _selection or kind != "" or battle.over or not battle.towers.has(index):
+		_set_tactics_visible(false)
 	_placing = kind
 	_selection = index
 	var full := battle.tower_limit_reached()
@@ -125,6 +151,10 @@ func refresh(kind: String, index: int) -> void:
 			label.text = "%d 币" % cost
 			label.add_theme_color_override("font_color", Color("#ae382c") if battle.coins < cost else Style.INK)
 	_show_summary()
+	if tactics.visible:
+		tactics.refresh(index)
+	if command_button:
+		_refresh_command()
 	action.disabled = battle.over or battle.active
 	action.text = "守园中" if battle.active else "开始守园"
 	if battle.countdown > 0:
@@ -137,6 +167,34 @@ func refresh(kind: String, index: int) -> void:
 	tally.text = "已失窃 %d 串   ·   追回 %d 串" % [battle.escaped, battle.recovered]
 
 
+func _toggle_tactics() -> void:
+	_hovered = ""
+	_set_tactics_visible(not tactics.visible)
+	if tactics.visible:
+		tactics.refresh(_selection)
+	_show_summary()
+
+
+func _set_tactics_visible(value: bool) -> void:
+	if tactics.visible == value:
+		return
+	tactics.visible = value
+	for card: Button in cards.values():
+		card.visible = not value
+
+
+func _refresh_command() -> void:
+	command_button.disabled = not battle.can_use_command()
+	var charges := "%d/%d" % [battle.command_charges, Tactics.COMMAND_MAX]
+	if battle.command_left > 0.0:
+		command_button.text = "号令生效中 · 剩余 %s" % charges
+	elif battle.command_charges == 0:
+		var waves := Tactics.COMMAND_REFILL_WAVES - battle.wave % Tactics.COMMAND_REFILL_WAVES
+		command_button.text = "守园号令 %s · 还需 %d 波" % [charges, waves]
+	else:
+		command_button.text = "守园号令 %s · 减速 4 秒" % charges
+
+
 func _preview_card(kind: String) -> void:
 	_hovered = kind
 	_show_summary()
@@ -147,6 +205,8 @@ func _show_summary() -> void:
 	var placed := preview.is_empty() and battle.towers.has(_selection)
 	upgrade_button.visible = placed
 	sell_button.visible = placed
+	tactics_button.visible = placed and not battle.over
+	tactics_button.text = "返回" if tactics.visible else "战术"
 	note.text = ""
 	if not preview.is_empty():
 		var stats: Dictionary = Data.MONKEYS[preview]

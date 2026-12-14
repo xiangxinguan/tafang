@@ -11,17 +11,20 @@ const linear = byte => {
   const n = byte / 255;
   return n <= .04045 ? n / 12.92 : ((n + .055) / 1.055)**2.4;
 };
+// The character shader reads this index from TEXCOORD_0 to shade one mesh without extra surfaces.
+const finishes = {paint: 0, fur: 1, skin: 2, cloth: 3, wood: 4, leather: 5, metal: 6, gloss: 7, shell: 8};
 
 class Mesh {
   constructor(kind) {
     this.kind = kind;
     this.groups = [];
     this.pigments = new Map();
+    this.finish = "paint";
     this.group("Body");
   }
 
   group(name, origin = [0,0,0]) {
-    this.part = {name, origin, points: [], normals: [], colors: [], triangles: []};
+    this.part = {name, origin, points: [], normals: [], colors: [], surface: [], triangles: []};
     this.groups.push(this.part);
   }
 
@@ -35,6 +38,7 @@ class Mesh {
       this.pigments.set(pigment, [linear(rgb >> 16), linear(rgb >> 8 & 255), linear(rgb & 255), 1]);
     }
     part.colors.push(...this.pigments.get(pigment));
+    part.surface.push(finishes[this.finish] / 8, 0.5);
     return i;
   }
 
@@ -68,7 +72,8 @@ class Mesh {
         const unit = [Math.sin(t)*Math.cos(a), Math.cos(t), Math.sin(t)*Math.sin(a)];
         const offset = unit.map((value, dim) => value * radii[dim]);
         const n = unit.map((value, dim) => value / radii[dim]);
-        row.push(this.vertex(add(center, rotate(offset, tilt)), rotate(n, tilt), color));
+        const shade = typeof color === "function" ? color(unit) : color;
+        row.push(this.vertex(add(center, rotate(offset, tilt)), rotate(n, tilt), shade));
       }
       rows.push(row);
     }
@@ -108,6 +113,23 @@ class Mesh {
 
   pin(a, b, radius, color, sides = 10) {
     this.tube([a, b], [radius, radius], color, sides);
+  }
+
+  blade(points, widths, depths, color) {
+    const rows = points.map((point, i) => {
+      const before = points[Math.max(0, i - 1)], after = points[Math.min(i + 1, points.length - 1)];
+      const axis = normal(sub(after, before));
+      const seed = Math.abs(axis[2]) > .91 ? [0,1,0] : [0,0,1];
+      const edge = normal(cross(seed, axis));
+      const face = cross(axis, edge);
+      return Array.from({length: 8}, (_, j) => {
+        const angle = TAU * j / 8, u = Math.cos(angle), v = Math.sin(angle);
+        const offset = add(mul(edge, u * widths[i]), mul(face, v * depths[i]));
+        const n = add(mul(edge, u / Math.max(widths[i], .008)), mul(face, v / Math.max(depths[i], .008)));
+        return this.vertex(add(point, offset), n, color);
+      });
+    });
+    this.stitch(rows);
   }
 
   curve(points, radii, color, sides = 10) {
@@ -170,6 +192,7 @@ class Mesh {
         POSITION: access(new Float32Array(part.points),5126,3,34962,true),
         NORMAL: access(new Float32Array(part.normals),5126,3,34962),
         COLOR_0: access(new Float32Array(part.colors),5126,4,34962),
+        TEXCOORD_0: access(new Float32Array(part.surface),5126,2,34962),
       };
       const index = access(new Uint16Array(part.triangles),5123,1,34963);
       const mesh = meshes.push({name: part.name, primitives: [{attributes, indices: index, material: 0}]})-1;

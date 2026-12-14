@@ -5,6 +5,7 @@ signal tower_sold(id: int)
 signal tower_placed(kind: String)
 
 const Data := preload("res://data/campaign.gd")
+const Tactics := preload("res://data/tower_tactics.gd")
 const Ground := preload("res://data/build_ground.gd")
 const SELL_FRACTION := 0.70
 
@@ -16,6 +17,7 @@ var coins: int
 var king_built := false
 var towers: Dictionary = {}
 var tower_limit := 0
+var specializations_enabled := false
 var _next_id := 0
 
 
@@ -71,6 +73,35 @@ func upgrade(index: int) -> bool:
 		return false
 	tower.upgraded = true
 	coins -= price
+	_towers_changed()
+	return true
+
+
+func set_priority(id: int, priority: StringName) -> bool:
+	if paused or over or not towers.has(id) or not Tactics.PRIORITIES.has(priority):
+		return false
+	var tower: Dictionary = towers[id]
+	if tower.get("priority", Tactics.RESCUE) == priority:
+		return false
+	tower.priority = priority
+	_towers_changed()
+	return true
+
+
+func can_specialize(id: int) -> bool:
+	if not specializations_enabled or paused or over or not towers.has(id):
+		return false
+	var tower: Dictionary = towers[id]
+	return tower.upgraded and tower.get("specialization", &"") == &"" \
+		and coins >= Data.specialization_price(tower.kind)
+
+
+func specialize(id: int, branch: StringName) -> bool:
+	if not Tactics.BRANCHES.has(branch) or not can_specialize(id):
+		return false
+	var tower: Dictionary = towers[id]
+	tower.specialization = branch
+	coins -= Data.specialization_price(tower.kind)
 	_towers_changed()
 	return true
 

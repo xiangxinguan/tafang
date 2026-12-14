@@ -8,6 +8,7 @@ const FX := preload("res://scripts/ui/battle_fx.gd")
 const Cast := preload("res://scripts/ui/orchard_cast.gd")
 const Ground := preload("res://data/build_ground.gd")
 const Audio := preload("res://scripts/audio/battle_audio.gd")
+const Tactics := preload("res://data/tower_tactics.gd")
 
 var battle: Battle
 var warehouse_tier := 0
@@ -123,7 +124,7 @@ func _draw() -> void:
 		var tint := Color("#eaffbb") if valid else Color("#ff746c")
 		var rect := Ground.square(at).grow(-2)
 		if valid:
-			_range(at, build_kind)
+			_range(at, Data.tower_range(build_kind))
 		draw_rect(rect, Color(tint, 0.30))
 		draw_rect(rect, tint, false, 3, true)
 		if valid:
@@ -137,8 +138,9 @@ func _draw() -> void:
 			draw_line(at - Vector2(7,7), at + Vector2(7,7), tint, 3, true)
 			draw_line(at - Vector2(7,-7), at + Vector2(7,-7), tint, 3, true)
 	elif battle.towers.has(selected):
-		var at: Vector2 = battle.towers[selected].position
-		_range(at, battle.towers[selected].kind)
+		var tower: Dictionary = battle.towers[selected]
+		var at: Vector2 = tower.position
+		_range(at, Data.tower_range(tower.kind, tower.get("specialization", &"")))
 		draw_rect(Ground.square(at).grow(-2), Color("#fff2ac"), false, 2.5, true)
 
 
@@ -149,8 +151,7 @@ func _shadow(at: Vector2, radius: float) -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
-func _range(at: Vector2, kind: String) -> void:
-	var reach := float(Data.MONKEYS[kind].range) * Data.GRID
+func _range(at: Vector2, reach: float) -> void:
 	draw_circle(at, reach, Color("#f8fff419"), true, -1, true)
 	draw_arc(at, reach, 0, TAU, 96, Color("#f6ffcebe"), 1.7, true)
 
@@ -160,6 +161,9 @@ func _draw_indicators() -> void:
 		var pos := cast_layer.visual_position(animal)
 		if animal.slow_left > 0:
 			indicators.draw_arc(pos, 19, 0, TAU, 30, Color("#aff18d"), 2, true)
+		if animal.command_left > 0:
+			indicators.draw_arc(pos, 24, 0, TAU * animal.command_left / Tactics.COMMAND_SECONDS,
+				30, Color("#96eaff"), 2.5, true)
 		if animal.carrying > 0:
 			var large := animal.kind == "bear"
 			for i in animal.carrying:

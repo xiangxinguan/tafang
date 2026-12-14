@@ -2,6 +2,7 @@ extends RefCounted
 
 const GRID := 64.0
 const BANANAS := 20
+const Tactics := preload("res://data/tower_tactics.gd")
 const LateLevels := preload("res://data/ravine_levels.gd")
 const ANIMALS := ["mouse", "weasel", "beetle", "raccoon", "fox", "bear"]
 const TOWERS := ["dart", "coconut", "net", "crossbow", "drum", "king"]
@@ -80,6 +81,32 @@ static func wave_order(counts: Array) -> Array[String]:
 	return result
 
 
+static func introduced_animals(level_id: int) -> Array[String]:
+	var seen := {}
+	var introduced: Array[String] = []
+	for index in level_id:
+		for counts: Array in LEVELS[index].waves:
+			for column in counts.size():
+				var kind: String = ANIMALS[column]
+				if counts[column] > 0 and not seen.has(kind):
+					seen[kind] = true
+					if index == level_id - 1:
+						introduced.append(kind)
+	return introduced
+
+
 static func tower_investment(tower: Dictionary) -> int:
 	var stats: Dictionary = MONKEYS[tower.kind]
-	return int(stats.cost) + (int(stats.upgrade) if tower.upgraded else 0)
+	var total := int(stats.cost) + (int(stats.upgrade) if tower.upgraded else 0)
+	if Tactics.BRANCHES.has(tower.get("specialization", &"")):
+		total += specialization_price(tower.kind)
+	return total
+
+
+static func specialization_price(kind: String) -> int:
+	return int(MONKEYS[kind].upgrade) + 40
+
+
+static func tower_range(kind: String, specialization: StringName = &"") -> float:
+	var extra := Tactics.CONTROL_RANGE if specialization == Tactics.CONTROL else 0.0
+	return (float(MONKEYS[kind].range) + extra) * GRID

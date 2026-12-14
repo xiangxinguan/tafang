@@ -13,6 +13,7 @@ const Scores := preload("res://scripts/save/daily_scores.gd")
 const Wallet := preload("res://scripts/save/orchard_wallet.gd")
 const WaveList := preload("res://scripts/ui/daily_wave_list.gd")
 const Medal := preload("res://scripts/ui/campaign_medal.gd")
+const DeviceLocation := preload("res://scripts/services/device_location.gd")
 
 class LockMark extends Node2D:
 	func _draw() -> void:
@@ -24,7 +25,12 @@ class LockMark extends Node2D:
 var unlocked_through: int
 var scores: Scores
 var client := Client.new()
-var header_date: Label
+var location := DeviceLocation.new()
+var header_clock: Label
+var header_location: Label
+var location_button: Button
+var location_status := DeviceLocation.Status.OFF
+var schedule_day := ""
 var body: Control
 var card: Panel
 var state := Client.State.LOADING
@@ -50,20 +56,69 @@ static func entry_on(parent: Control, area: Rect2) -> Button:
 func _ready() -> void:
 	Style.box(self, Rect2(0, 0, 1280, 720), Color("#426e5b"))
 	card = Style.popup(self, Vector2(1088, 624))
-	Style.box(card, Rect2(29, 18, 316, 62), Color("#a65e2e"), 14, Style.EDGE, 4)
+	Style.box(card, Rect2(29, 18, 246, 62), Color("#a65e2e"), 14, Style.EDGE, 4)
 	Style.label(card, "每日守园", Vector2(48, 25), 42)
-	header_date = Style.label(card, "", Vector2(390, 35), 25)
-	Style.outline(header_date)
+	header_clock = Style.label(card, "", Vector2(296, 18), 23)
+	header_location = Style.label(card, "", Vector2(297, 54), 17)
+	header_location.size.x = 400
+	header_location.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	location_button = Style.button(card, "", Rect2(720, 38, 137, 42))
+	location_button.add_theme_font_size_override("font_size", 17)
+	location_button.pressed.connect(_toggle_location)
+	location.changed.connect(_show_location)
+	add_child(location)
+	_show_location(DeviceLocation.Status.OFF, "定位未开启")
+	if OS.get_name() not in ["Windows", "Android"]:
+		_show_location(DeviceLocation.Status.UNSUPPORTED, "该平台暂无设备定位")
+
 	Style.button(card, "返回主菜单", Rect2(881, 23, 176, 55)).pressed.connect(
 		func() -> void: return_requested.emit())
 	add_child(client)
 	client.updated.connect(_render)
+	_update_clock()
+	var clock := Timer.new()
+	clock.wait_time = 1.0
+	clock.autostart = true
+	clock.timeout.connect(_update_clock)
+	add_child(clock)
 	client.refresh()
+
+
+func _update_clock() -> void:
+	header_clock.text = "本机时间  " + Time.get_datetime_string_from_system(false, true)
+	var today := Config.today()
+	if schedule_day != "" and today != schedule_day:
+		client.request.cancel_request()
+		client.refresh()
+	schedule_day = today
+
+
+func _toggle_location() -> void:
+	if location.active:
+		location.stop()
+	elif OS.get_name() == "Windows" and location_status in [DeviceLocation.Status.DENIED, DeviceLocation.Status.DISABLED]:
+		if OS.shell_open("ms-settings:privacy-location") == OK:
+			_show_location(DeviceLocation.Status.OFF, "开启系统定位后重试")
+		else:
+			_show_location(DeviceLocation.Status.OFF, "请在系统设置中开启定位")
+	else:
+		location.start()
+
+
+func _show_location(status: DeviceLocation.Status, caption: String) -> void:
+	location_status = status
+	header_location.text = "所在地区  " + caption
+	location_button.disabled = status == DeviceLocation.Status.UNSUPPORTED
+	if location.active:
+		location_button.text = "停止定位"
+	elif status in [DeviceLocation.Status.DENIED, DeviceLocation.Status.DISABLED]:
+		location_button.text = "定位设置" if OS.get_name() == "Windows" else "重新定位"
+	else:
+		location_button.text = "开启定位"
 
 
 func _render(status: int, schedule: Dictionary) -> void:
 	state = status
-	header_date.text = "%s  上海" % Config.today()
 	if body:
 		card.remove_child(body)
 		body.queue_free()

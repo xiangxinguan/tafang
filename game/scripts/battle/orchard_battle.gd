@@ -35,6 +35,9 @@ var warehouse_tier := 0
 var escaped := 0
 var recovered := 0
 var wave := 0
+var command_enabled := false
+var command_charges := 0
+var command_left := 0.0
 var active := false
 var speed := 1
 var _queue := Wave.new()
@@ -54,6 +57,13 @@ func setup(id: int, snapshot: Dictionary, challenge_level: Dictionary = {}, clea
 	tower_limit = int(Rules.MODES[rule_id].limit) if rule_id != &"" else 0
 	coins = snapshot.get("coins", level.cash)
 	var campaign := challenge_level.is_empty() and rule_id == &""
+	specializations_enabled = campaign and id >= 2
+	command_enabled = campaign and id >= 3
+	command_left = 0.0
+	if command_enabled:
+		command_charges = clampi(int(snapshot.get("command_charges", 1)), 0, Tactics.COMMAND_MAX)
+	else:
+		command_charges = 0
 	warehouse_tier = 0
 	capacity = Data.BANANAS
 	if campaign:
@@ -91,6 +101,23 @@ func equip_module(key: StringName) -> bool:
 	return true
 
 
+func can_use_command() -> bool:
+	return command_enabled and command_charges > 0 and command_left == 0.0 \
+		and active and not paused and not over \
+		and not animals.is_empty()
+
+
+func use_command() -> bool:
+	if not can_use_command():
+		return false
+	command_charges -= 1
+	command_left = Tactics.COMMAND_SECONDS
+	for animal in animals:
+		animal.command_left = command_left
+	changed.emit()
+	return true
+
+
 func _towers_changed() -> void:
 	if not active:
 		_save_wave_start()
@@ -101,6 +128,7 @@ func _save_wave_start() -> void:
 	checkpoint.emit({
 		"level": level_id, "wave": wave, "coins": coins, "bananas": bananas,
 		"capacity": capacity, "warehouse_tier": warehouse_tier,
+		"command_charges": command_charges,
 		"match_id": match_id,
 		"escaped": escaped, "recovered": recovered, "towers": towers.duplicate(true),
 		"king_built": king_built, "module": String(modules.selected), "module_locked": modules.locked,
@@ -148,9 +176,16 @@ func _physics_process(delta: float) -> void:
 
 
 func _step(delta: float) -> void:
+	if command_left > 0.0:
+		command_left = maxf(0.0, command_left - delta)
+		if command_left == 0.0:
+			changed.emit()
 	var next := _queue.advance(delta)
 	if next != "":
+		var was_empty := animals.is_empty()
 		_spawn(next)
+		if was_empty and can_use_command():
+			changed.emit()
 
 	for animal in animals.duplicate():
 		animal.advance(delta, curve, _length)
@@ -180,6 +215,9 @@ func _step(delta: float) -> void:
 	if animals.is_empty() and _queue.is_empty():
 		coins += 20
 		wave += 1
+		command_left = 0.0
+		if command_enabled and wave % Tactics.COMMAND_REFILL_WAVES == 0:
+			command_charges = mini(command_charges + 1, Tactics.COMMAND_MAX)
 		active = false
 		wave_phase.emit(WaveEvent.ENDED)
 		if wave == level.waves.size():

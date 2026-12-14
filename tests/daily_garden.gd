@@ -6,6 +6,7 @@ const Daily := preload("res://scripts/services/daily_config.gd")
 const Scores := preload("res://scripts/save/daily_scores.gd")
 const Save := preload("res://scripts/save/campaign_save.gd")
 const Result := preload("res://scripts/ui/battle_result.gd")
+const Regions := preload("res://scripts/services/device_regions.gd")
 const SCORE_PATH := "user://daily_garden_test.cfg"
 const SAVE_PATH := "user://daily_garden_save_test.cfg"
 
@@ -25,6 +26,10 @@ func check(valid: bool, label: String) -> void:
 
 
 func run() -> void:
+	check(Regions.find(31.230, 121.474) == "上海市" and Regions.find(23.129, 113.264) == "广东省",
+		"offline location resolves municipalities and provinces by name")
+	check(Regions.find(30.572, 104.067) == "四川省" and Regions.find(0.0, -140.0).is_empty(),
+		"offline location resolves an inland province and leaves ocean locations unnamed")
 	var levels: Array[int] = []
 	for date in ["2026-12-06", "2026-12-07", "2026-12-08"]:
 		var plan := Garden.schedule(date)
