@@ -13,6 +13,7 @@ const AudioSettings := preload("res://scripts/ui/audio_settings.gd")
 const Mix := preload("res://scripts/audio/audio_manager.gd")
 const OrchardPage := preload("res://scripts/ui/orchard_page.gd")
 const Gallery := preload("res://scripts/ui/monkey_gallery.gd")
+const WildlifeGallery := preload("res://scripts/ui/wildlife_gallery.gd")
 const Menu := preload("res://scripts/ui/game_menu.gd")
 const Rules := preload("res://data/rule_challenges.gd")
 const RulePage := preload("res://scripts/ui/rule_page.gd")
@@ -66,6 +67,7 @@ func _home() -> void:
 	page.rules_requested.connect(_rules)
 	page.orchard_requested.connect(_orchard)
 	page.gallery_requested.connect(_gallery)
+	page.wildlife_requested.connect(_wildlife)
 	page.audio_requested.connect(_audio_settings.bind(page))
 	_show(page)
 
@@ -88,6 +90,12 @@ func _start_rule(key: StringName) -> void:
 	screen.quit_requested.connect(_rules)
 	screen.replay_requested.connect(_start_rule.bind(key))
 	_show(screen)
+
+
+func _wildlife() -> void:
+	var page := WildlifeGallery.new()
+	page.back_requested.connect(_home)
+	_show(page)
 
 
 func _gallery() -> void:

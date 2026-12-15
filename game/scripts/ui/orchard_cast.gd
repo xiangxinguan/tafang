@@ -1,6 +1,7 @@
 extends Sprite2D
 
 const Motion := preload("res://scripts/ui/monkey_motion.gd")
+const Beast := preload("res://scripts/ui/wildlife_actor.gd")
 const Studio := preload("res://scripts/ui/cast_studio.gd")
 const Battle := preload("res://scripts/battle/orchard_battle.gd")
 const FX := preload("res://scripts/ui/battle_fx.gd")
@@ -83,6 +84,8 @@ var monkeys: Dictionary = {}
 var wildlife: Dictionary = {}
 var _redraw_stage := true
 var _had_projectiles := false
+# Keep the shipping mobile models until the on-device crowd trial.
+var _new_wildlife := OS.is_debug_build() or not OS.has_feature("mobile")
 
 
 func _ready() -> void:
@@ -145,7 +148,7 @@ func sync(delta: float) -> void:
 
 
 func visual_position(animal: Battle.Animal) -> Vector2:
-	var figure: Figure = wildlife.get(animal)
+	var figure = wildlife.get(animal)
 	return figure.map_position if figure else animal.position
 
 
@@ -196,18 +199,26 @@ func _sync_wildlife() -> void:
 	for animal: Battle.Animal in visible_animals:
 		live[animal] = true
 		if not wildlife.has(animal):
-			var created := Figure.new(stage, animal.kind)
-			created.root.scale = Vector3.ONE * (1.38 if created.cargo else 1.13 if animal.kind == "beetle" else 1.04)
-			wildlife[animal] = created
-		var figure: Figure = wildlife[animal]
+			if _new_wildlife:
+				wildlife[animal] = Beast.new(stage, animal.kind)
+			else:
+				var created := Figure.new(stage, animal.kind)
+				created.root.scale = Vector3.ONE * (1.38 if created.cargo else 1.13 if animal.kind == "beetle" else 1.04)
+				wildlife[animal] = created
+		var figure = wildlife[animal]
 		var distance := animal.distance
 		figure.map_position = animal.position
 		if interpolate and animal.health > 0 and distance != animal.previous_distance:
 			distance = lerpf(animal.previous_distance, distance, fraction)
 			figure.map_position = battle.curve.sample_baked(distance)
 		var ahead := clampf(distance + (-3.0 if animal.returning else 3.0), 0, length)
-		var step := battle.curve.sample_baked(ahead) - figure.map_position
+		var step: Vector2 = battle.curve.sample_baked(ahead) - figure.map_position
 		var heading := Vector2(step.x, step.y / sin(TILT))
+		if figure is Beast:
+			figure.root.position = ground(figure.map_position)
+			figure.follow(animal, distance, heading, fx.clock, fx.hits)
+			_redraw_stage = true
+			continue
 		if heading.length_squared() > 0.0001:
 			figure.root.rotation.y = atan2(heading.x, heading.y)
 		var phase := distance * 0.13

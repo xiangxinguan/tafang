@@ -26,7 +26,10 @@ def effects():
                    *((i * spacing, marimba(pitch, length), 1 - .08 * (i % 2))
                      for i, pitch in enumerate(pitches)))
 
+    winter = noise(np.random.default_rng(48), 4, 330, 1750) * fade(seconds(4), .05, .5)
     return {
+        "snow_chime": (mix(4, (0, winter, .072), (0, marimba(90, .6), .84),
+                            (.095, marimba(97, .62), .58)), .47),
         "dart_launch": (mix(.13, (0, rustle(.13, 1350, 7900, .026), .72),
                             (.015, chirp(.09, 2400, 490), .23)), .31),
         "dart_impact": (wood(510, .076, .24), .35),

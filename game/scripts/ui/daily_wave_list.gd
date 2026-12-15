@@ -10,7 +10,7 @@ class AnimalMark extends Node2D:
 	func _draw() -> void:
 		draw_circle(Vector2.ZERO, 19, Color("#e5bf73"), true, -1, true)
 		draw_circle(Vector2.ZERO, 16, Color("#f8dfa9"), true, -1, true)
-		Art.animal(self, kind, Vector2.ZERO, Vector2.RIGHT, false)
+		draw_texture_rect(Art.texture("animals", kind), Rect2(-21, -21, 42, 42), false)
 
 var waves: Array
 

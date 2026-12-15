@@ -10,6 +10,7 @@ class Trial extends Battle:
 	var timings: Array[float] = []
 	var serial := 0
 	var recording := false
+	var snowfall := false
 
 	func replenish() -> void:
 		while animals.size() < CROWD:
@@ -32,6 +33,9 @@ class Trial extends Battle:
 			if animal.distance > _length - 185.0:
 				animals.erase(animal)
 		replenish()
+		if snowfall and command_left == 0:
+			command_charges = 1
+			use_command()
 
 
 func _initialize() -> void:
@@ -47,6 +51,15 @@ func run() -> void:
 	var board := Board.new()
 	board.battle = battle
 	root.add_child(board)
+	var options := OS.get_cmdline_user_args()
+	battle.snowfall = "--snow" in options
+	var snow: Control
+	if battle.snowfall:
+		snow = load("res://scripts/ui/snow_overlay.gd").new()
+		snow.battle = battle
+		if "--light" in options:
+			snow.toggle_quality()
+		root.add_child(snow)
 	build_towers(battle)
 	battle.replenish()
 	battle.active = true
@@ -76,6 +89,8 @@ func run() -> void:
 	var cues_started := voices._order - starting_cues
 	battle.recording = false
 	battle.set_physics_process(false)
+	print("Peak Godot static KiB=", OS.get_static_memory_peak_usage() / 1024,
+		", mean frame ms=", seconds * 1000 / game_frames.size())
 	var physics_p95 := percentile(battle.timings, .95)
 	var physics_median := percentile(battle.timings, .5)
 	var frame_p95 := percentile(game_frames, .95)
@@ -86,6 +101,8 @@ func run() -> void:
 		[battle.timings.size(), physics_median, physics_p95, peak_voices, capacity, cues_started])
 	var ok := (minimum_visible >= CROWD and fps >= 30 and physics_p95 < 16.67
 		and voices._voices.size() == capacity and peak_voices <= capacity and cues_started > 0)
+	if snow:
+		snow.free()
 	board.free()
 	battle.free()
 	await create_timer(.15).timeout

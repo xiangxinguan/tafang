@@ -57,7 +57,7 @@ func run() -> void:
 	root.add_child(app)
 	await process_frame
 	press(find(app.current, "开始游戏"))
-	press(find(app.current, "3D 猴塔图鉴"))
+	press(find(app.current, "猴塔图鉴"))
 	var page := app.current as Gallery
 	check(page != null, "menu opens gallery")
 	if not page:

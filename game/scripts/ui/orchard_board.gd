@@ -105,7 +105,10 @@ func _draw() -> void:
 	for tower: Dictionary in battle.towers.values():
 		_plinth(tower.position + Cast.FEET, tower.upgraded)
 	for animal in battle.animals:
-		_shadow(cast_layer.visual_position(animal), 27.0 if animal.kind == "bear" else 15.0)
+		var pos := cast_layer.visual_position(animal)
+		_shadow(pos, 27.0 if animal.kind == "bear" else 15.0)
+		if animal.command_left > 0 and not battle.over:
+			_frost(pos, 33.0 if animal.kind == "bear" else 21.0)
 	if building and hovering:
 		var at := Ground.center(pointer)
 		var valid := affordable and battle.space_free(pointer)
@@ -164,7 +167,7 @@ func _draw_indicators() -> void:
 		var pos := cast_layer.visual_position(animal)
 		if animal.slow_left > 0:
 			indicators.draw_arc(pos, 19, 0, TAU, 30, Color("#aff18d"), 2, true)
-		if animal.command_left > 0:
+		if animal.command_left > 0 and not battle.over:
 			indicators.draw_arc(pos, 24, 0, TAU * animal.command_left / Tactics.COMMAND_SECONDS,
 				30, Color("#96eaff"), 2.5, true)
 		if animal.carrying > 0:
@@ -181,3 +184,8 @@ func _draw_indicators() -> void:
 			var p: Vector2 = tower.position + Vector2(-23, 12)
 			indicators.draw_colored_polygon(PackedVector2Array([p+Vector2.UP*5, p+Vector2.RIGHT*4,
 				p+Vector2.DOWN*5, p+Vector2.LEFT*4]), Color("#ffdb76"))
+
+
+func _frost(pos: Vector2, radius: float) -> void:
+	var span := Vector2(2.72, 1.23) * radius
+	draw_texture_rect(preload("res://assets/snow/frost.svg"), Rect2(pos - span * .5, span), false)

@@ -8,6 +8,7 @@ signal daily_requested
 signal rules_requested
 signal orchard_requested
 signal gallery_requested
+signal wildlife_requested
 signal audio_requested
 
 const Style := preload("res://scripts/ui/orchard_style.gd")
@@ -109,11 +110,20 @@ func _orchard() -> void:
 	add_child(barn)
 	Style.button(self, "我的蕉园", Rect2(729, 580, 206, 58)).pressed.connect(orchard_requested.emit)
 	Style.box(self, Rect2(976, 418, 252, 242), Color("#184942f2"), 17, Color("#e2b960"), 6)
-	Style.label(self, "六种猴塔 · 十二种形态", Vector2(1006, 438), 19)
-	_image(self, preload("res://assets/towers/dart.png"), Rect2(982, 485, 82, 82))
-	_image(self, preload("res://assets/towers/drum.png"), Rect2(1132, 485, 82, 82))
-	_image(self, preload("res://assets/towers/king.png"), Rect2(1043, 460, 116, 116))
-	Style.button(self, "3D 猴塔图鉴", Rect2(999, 580, 206, 58), "blue").pressed.connect(gallery_requested.emit)
+	_book("猴塔图鉴", preload("res://assets/tower_cards/king.png"), 435, gallery_requested)
+	_book("怪物图鉴", preload("res://assets/animals/fox.png"), 547, wildlife_requested)
+
+
+func _book(title: String, icon: Texture2D, y: int, open: Signal) -> void:
+	var button := Style.button(self, title, Rect2(991, y, 222, 96), "blue")
+	button.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	for state in ["normal", "hover", "pressed"]:
+		var skin := button.get_theme_stylebox(state).duplicate() as StyleBoxTexture
+		skin.content_margin_right = 17
+		button.add_theme_stylebox_override(state, skin)
+	button.add_theme_font_size_override("font_size", 24)
+	_image(button, icon, Rect2(6, 4, 88, 88))
+	button.pressed.connect(open.emit)
 
 
 func _image(parent: Control, texture: Texture2D, area: Rect2) -> void:

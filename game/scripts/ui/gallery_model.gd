@@ -9,7 +9,11 @@ var _pending := ""
 
 
 func request(kind: String, upgraded: bool) -> void:
-	_target = "res://assets/models/gallery/%s%s.glb" % [kind, "_upgraded" if upgraded else ""]
+	request_path("res://assets/models/gallery/%s%s.glb" % [kind, "_upgraded" if upgraded else ""])
+
+
+func request_path(path: String) -> void:
+	_target = path
 	if scene and scene.resource_path == _target:
 		loaded.emit(scene)
 		return

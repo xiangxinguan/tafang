@@ -1,11 +1,9 @@
-extends TextureRect
+extends "res://scripts/ui/gallery_orbit.gd"
 
 const Cast := preload("res://scripts/ui/orchard_cast.gd")
-const Studio := preload("res://scripts/ui/cast_studio.gd")
 const Shots := preload("res://scripts/ui/projectile_fx.gd")
 const Accessory := preload("res://scripts/ui/monkey_accessory.gd")
 
-const GalleryModel := preload("res://scripts/ui/gallery_model.gd")
 const FACE := {
 	"dart": [Vector3(.05, 1.75, .07), Vector3(0, 1.66, .07)],
 	"coconut": [Vector3(.01, 1.61, .18), Vector3(0, 1.64, .18)],
@@ -15,39 +13,19 @@ const FACE := {
 	"king": [Vector3(.02, 2.02, .07), Vector3(0, 2.09, .10)]
 }
 
-signal loading_changed(busy: bool)
-signal rotation_changed(enabled: bool)
-
-var _models := GalleryModel.new()
 var _item: StringName
 var _tone: int
-var view := SubViewport.new()
-var camera: Camera3D
 var figure: Cast.Figure
-var kind := ""
 var upgraded := false
-var yaw := -.33
-var pitch := .18
-var zoom := 1.0
-var rotating := false
 var _shots := Shots.new()
 var _trails := Node2D.new()
 var _clock := 0.0
 var _action: Shots.Flight
-var _dragging := false
 var _before_demo: Vector3
 
 
 func _ready() -> void:
-	_models.loaded.connect(_display)
-	expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	mouse_default_cursor_shape = Control.CURSOR_DRAG
-	view.size = Vector2i(size * 1.75)
-	view.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	add_child(view)
-	camera = Studio.camera_for(view, 3.1, pitch, true)
-	view.msaa_3d = Viewport.MSAA_4X
-	texture = view.get_texture()
+	super._ready()
 	add_child(_trails)
 	_trails.draw.connect(func() -> void: _shots.draw(_trails, _clock))
 	_podium()
@@ -76,10 +54,6 @@ func show_figure(slot: String, improved: bool, item: StringName, tone: int) -> v
 	_models.request(kind, upgraded)
 
 
-func _exit_tree() -> void:
-	_models.clear()
-
-
 func _display(scene: PackedScene) -> void:
 	figure = Cast.Figure.new(view, kind, upgraded, _tone, scene)
 	if _item != &"":
@@ -105,11 +79,6 @@ func _update_view() -> void:
 	view.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-func magnify(factor: float) -> void:
-	zoom = clampf(zoom * factor, .77, 4.1)
-	_update_view()
-
-
 func close_up() -> void:
 	if _action:
 		return
@@ -121,40 +90,8 @@ func close_up() -> void:
 
 
 func set_spinning(enabled: bool) -> void:
-	rotating = enabled
+	super.set_spinning(enabled)
 	set_process(not figure or rotating or _action != null)
-	rotation_changed.emit(rotating)
-
-
-func reset_view() -> void:
-	set_spinning(false)
-	yaw = -.33
-	pitch = .18
-	zoom = 1.0
-	_update_view()
-
-
-func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			_dragging = event.pressed
-		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			magnify(1.10)
-		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			magnify(1.0 / 1.10)
-	elif event is InputEventMouseMotion and _dragging:
-		_orbit(event.relative)
-	elif event is InputEventMagnifyGesture:
-		magnify(event.factor)
-	accept_event()
-
-
-func _orbit(movement: Vector2) -> void:
-	if rotating:
-		set_spinning(false)
-	yaw += movement.x * .012
-	pitch = clampf(pitch + movement.y * .008, .015, 1.12)
-	_update_view()
 
 
 func demonstrate() -> void:
@@ -221,20 +158,3 @@ func _podium() -> void:
 	var inlay := ShaderMaterial.new()
 	inlay.shader = preload("res://assets/models/podium.gdshader")
 	top.material_override = inlay
-
-
-func _disc(radius: float, y: float, height: float, ink: Color) -> MeshInstance3D:
-	var disc := CylinderMesh.new()
-	disc.radial_segments = 80
-	disc.top_radius = radius
-	disc.bottom_radius = radius
-	disc.height = height
-	var surface := StandardMaterial3D.new()
-	surface.albedo_color = ink
-	surface.roughness = .62
-	var piece := MeshInstance3D.new()
-	piece.mesh = disc
-	piece.material_override = surface
-	piece.position.y = y
-	view.add_child(piece)
-	return piece

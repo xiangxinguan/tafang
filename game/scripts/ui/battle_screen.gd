@@ -19,6 +19,7 @@ const Header := preload("res://scripts/ui/battle_header.gd")
 const ModuleDock := preload("res://scripts/ui/module_dock.gd")
 const RuleScores := preload("res://scripts/save/rule_scores.gd")
 const Guide := preload("res://scripts/ui/first_run_guide.gd")
+const SnowOverlay := preload("res://scripts/ui/snow_overlay.gd")
 
 var level_id: int
 var snapshot: Dictionary
@@ -31,6 +32,7 @@ var campaign: bool:
 var daily_scores: DailyScores
 var battle := Battle.new()
 var board := Board.new()
+var snow: SnowOverlay
 var dock := Dock.new()
 var header := Header.new()
 var pause_button: Button:
@@ -68,6 +70,10 @@ func _ready() -> void:
 	_landmark(map, "林口", battle.level.route[0] + Vector2(-25, -64))
 	_landmark(map, "蕉仓", battle.level.route.back() + Vector2(-19, 40))
 
+	if battle.command_enabled:
+		snow = SnowOverlay.new()
+		snow.battle = battle
+		add_child(snow)
 	dock.battle = battle
 	dock.position = Vector2(1010, 23)
 	add_child(dock)
@@ -178,7 +184,7 @@ func _pause() -> void:
 	if banana_pulse and banana_pulse.is_running():
 		banana_pulse.pause()
 	mix.ui(&"pause")
-	modal = Pause.show_in(self, _leave_label(), _resume, quit_requested.emit)
+	modal = Pause.show_in(self, _leave_label(), _resume, quit_requested.emit, snow)
 
 
 func _resume() -> void:

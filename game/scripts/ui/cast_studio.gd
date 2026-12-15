@@ -64,6 +64,14 @@ static func figure(kind: String, upgraded := false, tone := 0, detail: PackedSce
 	return actor
 
 
+static func wildlife(scene: PackedScene) -> Node3D:
+	var actor := scene.instantiate() as Node3D
+	for part: MeshInstance3D in actor.find_children("*", "MeshInstance3D", true, false):
+		var finish := part.get_active_material(0) as StandardMaterial3D
+		finish.vertex_color_use_as_albedo = true
+	return actor
+
+
 static func painted_model(scene: PackedScene) -> Node3D:
 	if not clay:
 		clay = ShaderMaterial.new()

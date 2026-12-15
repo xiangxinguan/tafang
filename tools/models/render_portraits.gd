@@ -2,6 +2,7 @@ extends SceneTree
 
 const Data := preload("res://data/campaign.gd")
 const Studio := preload("res://scripts/ui/cast_studio.gd")
+const Stage := preload("res://scripts/ui/wildlife_stage.gd")
 const PORTRAIT_PIXELS := 180
 
 func _initialize() -> void:
@@ -26,14 +27,19 @@ func _render() -> void:
 		view.size = Vector2i(260, 260)
 		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		root.add_child(view)
-		var span := 2.95 if tower or kind in ["fox", "bear"] else 2.50
-		var camera := Studio.camera_for(view, span, deg_to_rad(21))
-		camera.position.y += 1.17 if tower else (0.80 if kind == "bear" else 0.47)
-		var actor := Studio.figure(kind)
-		actor.rotation.y = -0.40 if tower else -0.77
-		if kind == "bear":
-			actor.find_child("Cargo", true, false).show()
-		view.add_child(actor)
+		if tower:
+			var camera := Studio.camera_for(view, 2.95, deg_to_rad(21))
+			camera.position.y += 1.17
+			var actor := Studio.figure(kind)
+			actor.rotation.y = -.40
+			view.add_child(actor)
+		else:
+			var frame: Array = Stage.FRAME[kind]
+			var camera := Studio.camera_for(view, frame[1] * .84, .21, true)
+			camera.position.y += frame[0]
+			var actor := Stage.Beast.new(view, kind, load("res://assets/models/wildlife/gallery/%s.glb" % kind))
+			actor.root.rotation.y = -.27
+			actor.pose(0, false, false)
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
 		var snapshot := view.get_texture().get_image()
