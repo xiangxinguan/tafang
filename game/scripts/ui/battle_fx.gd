@@ -18,7 +18,7 @@ var flights: Array[Dictionary] = []
 var hits: Array[Dictionary] = []
 var fading: Dictionary[Animal, float] = {}
 var aim: Dictionary = {}
-var kicks: Dictionary = {}
+var attacks: Dictionary[int, Projectiles.Flight] = {}
 var clock := 0.0
 var tremor_point: Vector2
 var tremor_end := 0.0
@@ -42,8 +42,12 @@ func _ready() -> void:
 func _fire(kind: String, from: Vector2, attack: Dictionary, slot: int) -> void:
 	var target: Animal = attack.target
 	aim[slot] = from.angle_to_point(target.position)
-	kicks[slot] = clock + 0.16
+	var index := projectiles.flights.size()
 	_arrivals = projectiles.play(kind, from, attack, slot, clock)
+	var upgraded: bool = battle.towers.get(slot, {}).get("upgraded", false)
+	for i in range(index, projectiles.flights.size()):
+		projectiles.flights[i].enhanced = upgraded
+	attacks[slot] = projectiles.flights[index]
 
 
 func _strike(animal: Animal) -> void:
@@ -90,10 +94,6 @@ func _process(delta: float) -> void:
 			flights.remove_at(i)
 			delivered.emit(flight.to)
 	queue_redraw()
-
-
-func kick(slot: int) -> float:
-	return maxf(0.0, float(kicks.get(slot, 0.0)) - clock) * 29.0
 
 
 func _draw() -> void:

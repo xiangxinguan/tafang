@@ -129,7 +129,7 @@ func _map_input(event: InputEvent) -> void:
 			slot = battle.tower_at(point)
 			if slot < 0:
 				# The model's upper body extends above its ground tile.
-				slot = battle.tower_at(point + Vector2(0, 23))
+				slot = battle.tower_at(point + Vector2(0, 28))
 		board.select_slot(slot)
 		_refresh()
 		get_viewport().set_input_as_handled()

@@ -1,8 +1,9 @@
 shader_type canvas_item;
 render_mode unshaded;
 
-uniform sampler2D ground_atlas : source_color, filter_linear_mipmap;
+uniform sampler2D garden : source_color, filter_linear;
 uniform int level = 1;
+uniform float lift = 0.0;
 uniform vec2 route[64];
 uniform int route_count = 0;
 uniform vec2 stream[7];
@@ -66,47 +67,44 @@ float water_edge(vec2 p) {
 }
 
 vec3 turf(vec2 p) {
-	float k = float(level - 1);
-	vec2 tile = vec2(mod(k, 3.0), floor(k / 3.0));
-	// Mirror each material tile at its edges to retain fine texture without hard seams.
-	vec2 drift = vec2(noise(p / 108.0 + k * 4.0), noise(p / 99.0 + k * 6.0 + 9.0)) - 0.5;
-	vec2 ratio = 1.0 - abs(mod((p + drift * 30.0) / 282.0 + vec2(0.38, 0.19), 2.0) - 1.0);
-	vec3 grass = texture(ground_atlas, (tile + 0.023 + ratio * 0.954) / vec2(3, 2)).rgb;
-	float broad = noise(p / 157.0 + k * 3.7);
-	float mottles = noise(p / 32.0 + vec2(12.0, k * 4.7));
-	float patches = smoothstep(0.36, 0.72, broad * 0.68 + mottles * 0.32);
-	vec2 off = (p - vec2(464, 255)) / vec2(575, 340);
-	float vignette = smoothstep(0.46, 1.19, length(off));
-	vec3 shade = vec3(0.12, 0.24, 0.18);
-	vec3 sun = vec3(0.51, 0.51, 0.25);
-	if (level == 1) {
-		shade = vec3(0.22, 0.36, 0.19);
-		sun = vec3(0.76, 0.67, 0.31);
-	} else if (level == 2) {
-		shade = vec3(0.13, 0.33, 0.29);
-		sun = vec3(0.43, 0.63, 0.38);
-	} else if (level == 3) {
-		shade = vec3(0.25, 0.30, 0.23);
-		sun = vec3(0.63, 0.57, 0.37);
-	} else if (level == 4) {
-		shade = vec3(0.09, 0.28, 0.25);
-		sun = vec3(0.37, 0.52, 0.27);
-		float ravine = 1.0 - smoothstep(0.0, 110.0, water_edge(p));
-		vignette = max(vignette, ravine * 0.72);
-	} else if (level == 5) {
-		shade = vec3(0.30, 0.44, 0.42);
-		sun = vec3(0.63, 0.72, 0.58);
-		float mist = exp(-pow((p.y - 64.0 - 0.16 * p.x) / 88.0, 2.0));
-		patches = mix(patches, 0.83, mist * 0.50);
-	} else if (level == 6) {
-		shade = vec3(0.09, 0.16, 0.25);
-		sun = vec3(0.36, 0.47, 0.61);
-		vec2 moon = (p - vec2(335, 224)) / vec2(335.0, 235.0);
-		patches = mix(patches, 0.88, exp(-dot(moon, moon)) * 0.69);
+	vec2 uv = p / vec2(968.0, 536.0);
+	vec3 grass = texture(garden, uv).rgb;
+	// Calm central grass contrasts with the warm fur, leave the framed corners saturated.
+	float edge = smoothstep(.35, .66, length(uv - .5));
+	float grey = dot(grass, vec3(.26,.62,.12));
+	vec3 tone = vec3(grey) * vec3(.90, 1.0, 1.05);
+	float softness = level == 1 ? .35 : .18;
+	grass = mix(grass, tone, softness * (1.0-edge));
+	float shadow = smoothstep(.54,.79,noise(p/107.0) + noise(p/27.0)*.12);
+	return grass * (1.0 - edge * .10 - shadow * .075);
+}
+
+// Irregular cobbles, each with its own lit bevel and shadow.
+vec3 stones(vec2 p, vec3 base, vec3 soil, float wear) {
+	vec2 id = floor(p);
+	float first = 4.0, second = 4.0;
+	vec2 delta = vec2(0.0);
+	float seed = 0.0;
+	for (int j = -1; j <= 1; j++) {
+		for (int i = -1; i <= 1; i++) {
+			vec2 tile = id + vec2(float(i), float(j));
+			vec2 v = p - tile - .15 - vec2(hash(tile),hash(tile+28.0))*.7;
+			float d = dot(v,v);
+			if (d < first) {
+				second = first;
+				first = d;
+				delta = v;
+				seed = hash(tile+9.2);
+			} else {
+				second = min(second,d);
+			}
+		}
 	}
-	vec3 palette = mix(shade, sun, patches * (1.0 - vignette * 0.48));
-	float grit = hash(floor(p * 1.55)) - 0.5;
-	return mix(palette, grass, 0.55 + mottles * 0.16) * (0.90 + patches * 0.17 - vignette * 0.13) + grit * 0.023;
+	float border = sqrt(second) - sqrt(first);
+	float bevel = 1.0-smoothstep(.04,.25,border);
+	float light = clamp(-dot(delta,vec2(.22,.25)), -.19,.21);
+	vec3 stone = base * (.87+.20*seed + light*bevel);
+	return mix(soil,stone,smoothstep(.012,.09+wear,border));
 }
 
 vec3 water(vec2 p, vec3 background) {
@@ -117,17 +115,23 @@ vec3 water(vec2 p, vec3 background) {
 	}
 	float grit = 0.84 + noise(p * 0.33) * 0.20 + hash(floor(p)) * 0.07;
 	vec3 bank = level == 6 ? vec3(0.29, 0.36, 0.40) : vec3(0.52, 0.49, 0.32);
-	float wet = 1.0 - smoothstep(1.0, 13.0, ed);
+	float wet = 1.0 - smoothstep(5.0, 16.0, ed);
+	if (level == 4) bank = vec3(.60,.39,.26);
+	if (level == 5) bank = vec3(.48,.55,.49);
+	if (ed > -4.0) {
+		vec2 rock = p / (level == 4 ? vec2(16.0,13.0) : vec2(10.0,7.0));
+		bank = stones(rock,bank*1.27,bank*.63,.08);
+	}
 	vec3 shade = mix(background, bank * grit, wet * 0.86);
 	shade += bank * 0.15 * (1.0 - smoothstep(1.0, 4.0, abs(ed - 5.0))) * noise(p / 8.0);
 	float deep = smoothstep(-1.0, water_type == 1 ? 22.0 : 37.0, -ed);
 	vec3 shallows = vec3(0.41, 0.72, 0.61);
-	vec3 depths = vec3(0.07, 0.37, 0.43);
+	vec3 depths = vec3(0.03, 0.51, 0.60);
 	if (level == 4) {
-		depths = vec3(0.06, 0.31, 0.38);
+		depths = vec3(0.015, 0.37, 0.48);
 	} else if (level == 5) {
 		shallows = vec3(0.45, 0.69, 0.69);
-		depths = vec3(0.15, 0.38, 0.46);
+		depths = vec3(0.12, 0.45, 0.52);
 	}
 	if (level == 6) {
 		shallows = vec3(0.29, 0.50, 0.63);
@@ -143,6 +147,8 @@ vec3 water(vec2 p, vec3 background) {
 	float gravel = smoothstep(0.57, 0.84, noise(p / 5.5)) * (1.0 - deep);
 	wet_surface = mix(wet_surface, bank * (0.80 + grit * 0.32), gravel * 0.46);
 	float ripples = smoothstep(0.93, 1.0, long_wave) * smoothstep(0.38, 0.76, noise(p / vec2(26.0, 9.0)));
+	float lace = abs(noise(p / vec2(15,9)+bend*2.0)-.51);
+	wet_surface += vec3(.12,.19,.15) * (1.0-smoothstep(.01,.054,lace)) * (1.0-deep*.74);
 	wet_surface += vec3(0.39, 0.52, 0.51) * (foam * 0.46 + lights * 0.38 + ripples * (0.22 - deep * 0.12));
 	return mix(shade, wet_surface, 1.0 - smoothstep(-1.3, 1.4, ed));
 }
@@ -157,27 +163,31 @@ vec3 pathway(vec2 p, vec3 background) {
 		return ground;
 	}
 
-	vec3 inner = vec3(0.70, 0.56, 0.38);
+	vec3 inner = vec3(0.85, 0.66, 0.41);
 	vec3 curb = vec3(0.42, 0.38, 0.24);
 	if (level == 2 || level == 4) {
-		inner = vec3(0.60, 0.54, 0.39);
+		inner = vec3(0.79, 0.69, 0.53);
 		curb = vec3(0.33, 0.38, 0.30);
 	} else if (level == 3) {
-		inner = vec3(0.61, 0.58, 0.48);
+		inner = vec3(0.66, 0.62, 0.57);
 		curb = vec3(0.36, 0.36, 0.30);
 	} else if (level == 5) {
-		inner = vec3(0.57, 0.61, 0.54);
+		inner = vec3(0.55, 0.62, 0.62);
 		curb = vec3(0.32, 0.39, 0.36);
 	} else if (level == 6) {
-		inner = vec3(0.43, 0.48, 0.54);
+		inner = vec3(0.52, 0.57, 0.72);
 		curb = vec3(0.24, 0.31, 0.40);
 	}
 
 	float variation = (noise(p / 14.0) - 0.5) * 0.24 + grain * 0.13 + (hash(floor(p * 1.3)) - 0.5) * 0.059;
 	vec3 center = inner * (0.96 + 0.16 * (1.0 - smoothstep(7.0, 22.0, d)) + variation);
-	if (level >= 3) {
+	if (level == 2 || level == 3) {
+		vec2 scale = level == 2 ? vec2(19,13) : vec2(31,21);
+		vec3 rock = stones((p + grain*1.1) / scale, center*1.10, center*.61, .03);
+		center = mix(center, rock, level == 3 ? .94 : .24+.65*smoothstep(.4,.72,noise(p/42.0)));
+	} else if (level >= 4) {
 		vec2 size = vec2(29.0, 22.0);
-		if (level == 3) { size = vec2(36.0, 22.0); }
+		if (level == 4) { size = vec2(42.0, 17.0); }
 		if (level == 5) { size = vec2(25.0, 15.0); }
 		if (level == 6) { size = vec2(34.0, 22.0); }
 		vec2 joints = track.yz / size;
@@ -187,12 +197,13 @@ vec3 pathway(vec2 p, vec3 background) {
 		float recess = smoothstep(0.448, 0.495, max(seam.x, seam.y));
 		float bevel = (1.0 - recess) * smoothstep(0.412, 0.464, max(seam.x, seam.y));
 		center *= 0.91 + hash(tile) * 0.19 - 0.29 * recess + 0.15 * bevel;
-		if (level == 5 || level == 3) {
+		if (level == 5) {
 			float moss = recess * smoothstep(0.42, 0.72, noise(p / 13.0));
 			center = mix(center, background, moss * 0.72);
 		}
 	} else {
-		float tread = exp(-pow((abs(track.z) - 9.0) / 4.9, 2.0));
+		float rut = (abs(track.z) - 9.0) / 4.9;
+		float tread = exp(-rut * rut);
 		center *= 1.0 - tread * 0.09 + step(0.88, hash(floor(p * 0.46))) * 0.09;
 	}
 	float border = smoothstep(21.6, 23.9, edge);
@@ -200,7 +211,15 @@ vec3 pathway(vec2 p, vec3 background) {
 	float blocks = 0.85 + 0.25 * hash(vec2(floor(track.y / 19.0), sign(track.z)));
 	blocks += 0.23 * (1.0 - smoothstep(25.3, 28.5, edge)) - 0.28 * (1.0 - smoothstep(0.045, 0.11, joint));
 	vec3 dirt = mix(center, curb * (blocks + variation), border);
-	return mix(ground, dirt, 1.0 - smoothstep(29.0, 32.0, edge));
+	if (level == 1 || level == 2 || level == 3) {
+		vec3 rim = stones(p / vec2(12,8),inner*.86,curb*.88,.04);
+		float brim = smoothstep(20.0,25.0,edge);
+		dirt = mix(center,rim,brim*(level==1 ? .46:.95));
+	} else if (level == 6) {
+		float thread = 1.0-smoothstep(.3,1.2,abs(d-21.0));
+		dirt = mix(dirt,vec3(1.0,.83,.49),.84*thread);
+	}
+	return mix(ground,dirt,1.0-smoothstep(level==1 ? 23.0:28.0,32.0,edge));
 }
 
 void fragment() {
@@ -211,6 +230,6 @@ void fragment() {
 	}
 	result = pathway(p, result);
 	float frame = min(min(p.x, 968.0 - p.x), min(p.y, 536.0 - p.y));
-	result *= 0.72 + smoothstep(0.0, 16.0, frame) * 0.28;
-	COLOR = vec4(result, 1.0);
+	result *= 0.87 + smoothstep(0.0, 18.0, frame) * 0.13;
+	COLOR = vec4(result + lift * result * (1.0 - result), 1.0);
 }

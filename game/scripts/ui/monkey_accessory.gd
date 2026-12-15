@@ -9,37 +9,81 @@ const SHOP_GEAR := {
 	&"king_plume": ["plume", "#ffcf57", "#fff2ac"], &"king_clasp": ["badge", "#cc9df1", "#ffe9a1"],
 }
 
-static func attach(actor: Node3D, item: StringName) -> void:
+# Each pair locates the attachment on the two separately sculpted meshes.
+const MOUNTS := {
+	&"dart_knot": [Vector3(-.16,2.00,.135), Vector3(-.15,1.99,.155)],
+	&"dart_feather": [Vector3(-.16,2.00,.135), Vector3(-.15,1.99,.155)],
+	&"dart_scarf": [Vector3(0,1.48,-.08), Vector3(.02,1.44,-.045)],
+	&"coco_necklace": [Vector3(.01,1.22,.333), Vector3(0,1.22,.325)],
+	&"coco_badge": [Vector3(.16,1.29,.286), Vector3(.16,1.29,.275)],
+	&"net_belt": [Vector3(0,.94,-.04), Vector3(.03,.94,-.105)],
+	&"net_ribbon": [Vector3(0,1.67,.012), Vector3(0,1.73,-.08)],
+	&"net_bead": [Vector3(0,1.48,.209), Vector3(.03,1.48,.113)],
+	&"bow_pin": [Vector3(.14,1.38,.253), Vector3(.14,1.38,.21)],
+	&"bow_collar": [Vector3(0,1.53,.055), Vector3(0,1.54,-.005)],
+	&"drum_ribbon": [Vector3(.253,1.55,.555), Vector3(.24,1.56,.255)],
+	&"drum_ring": [Vector3(0,1.45,.582), Vector3(0,1.56,.305)],
+	&"drum_sash": [Vector3(0,1.6,.35), Vector3(0,1.67,-.04)],
+	&"king_plume": [Vector3(-.11,2.135,.14), Vector3(-.09,2.16,.11)],
+	&"king_clasp": [Vector3(.12,1.56,.17), Vector3(.12,1.56,.185)],
+}
+
+
+static func attach(actor: Node3D, item: StringName, upgraded := false) -> void:
 	var accessory := Node3D.new()
 	accessory.name = "OrchardAccessory"
 	accessory.set_meta(&"item", item)
 	actor.add_child(accessory)
 	match item:
 		&"dart_knot":
-			_oval(accessory, Vector3(-.44, 2.02, .23), Vector3(.15, .50, .14), -.65, Color("#bde86d"))
-			_oval(accessory, Vector3(-.54, 1.92, .28), Vector3(.16, .44, .10), 1.08, Color("#60b549"))
-			_oval(accessory, Vector3(-.36, 1.84, .30), Vector3(.24, .20, .17), .0, Color("#f9d786"))
+			_plume(accessory, Color("#55992d"), Color("#cdea5d"))
 		&"net_belt":
-			var band := TorusMesh.new()
-			band.inner_radius = .252
-			band.outer_radius = .367
-			var strap := _mesh(accessory, band, Vector3(0, .71, .0), Color("#82ead4"))
-			strap.scale.y = 1.36
-			for index in 10:
-				var heading := index * TAU / 10
-				var brooch := BoxMesh.new()
-				brooch.size = Vector3(.104, .117, .064)
-				var at := Vector3(sin(heading) * .357, .712, cos(heading) * .357)
-				var stitch := _mesh(accessory, brooch, at, Color("#ffe29a"))
-				stitch.rotation = Vector3(.0, heading, .57)
+			_band(accessory, Color("#279a98"), Color("#eda948"))
 		&"drum_ribbon":
-			_oval(accessory, Vector3(-.49, 1.84, .23), Vector3(.38, .22, .15), .47, Color("#f5aab5"))
-			_oval(accessory, Vector3(-.19, 1.84, .24), Vector3(.35, .22, .16), -.53, Color("#ffda83"))
-			_oval(accessory, Vector3(-.36, 1.69, .31), Vector3(.16, .33, .12), -.28, Color("#80ead1"))
-			_oval(accessory, Vector3(-.34, 1.82, .33), Vector3(.16, .19, .12), .0, Color("#fff1bf"))
+			for side in [-1.0,1.0]:
+				_oval(accessory, Vector3(side*.079,.027,0), Vector3(.169,.095,.062), side*.38, Color("#ba2545"))
+				_oval(accessory, Vector3(side*.045,-.086,0), Vector3(.058,.19,.036), side*.36, Color("#e54346"))
+			_oval(accessory, Vector3(0,0,.03), Vector3(.09,.09,.08), 0, Color("#f4c858"))
 		_:
-			if SHOP_GEAR.has(item):
-				_shop_piece(accessory, SHOP_GEAR[item])
+			_shop_piece(accessory, SHOP_GEAR[item])
+	fit(accessory, upgraded)
+
+
+static func fit(accessory: Node3D, upgraded: bool) -> void:
+	var item: StringName = accessory.get_meta(&"item")
+	accessory.position = MOUNTS[item][int(upgraded)]
+	match item:
+		&"drum_ring", &"drum_ribbon", &"drum_sash":
+			accessory.rotation.y = -.5 if upgraded else 0.0
+			if item == &"drum_sash":
+				accessory.scale = Vector3(1.28,1.0,1.37)
+		&"net_belt": accessory.scale = Vector3(1.19,1,1.15 if not upgraded else .97)
+		&"bow_collar": accessory.scale = Vector3(1.17,1,1.18)
+		&"net_bead": accessory.scale = Vector3.ONE * .8
+		&"net_ribbon", &"dart_scarf": accessory.scale = Vector3(.92,1,.96)
+
+
+static func _band(parent: Node3D, main: Color, trim: Color) -> void:
+	for i in [-1,0,1]:
+		var band := TorusMesh.new()
+		band.inner_radius = .185
+		band.outer_radius = .286 if i == 0 else .277
+		band.rings = 28
+		band.ring_segments = 8
+		var strap := _mesh(parent, band, Vector3(0,i*.044,0), main if i == 0 else trim)
+		strap.scale = Vector3(1,1.2 if i == 0 else .4,.84)
+	_oval(parent, Vector3(0,0,.24), Vector3(.104,.11,.058), 0, trim)
+
+
+static func _plume(parent: Node3D, main: Color, trim: Color) -> void:
+	for i in 3:
+		var angle := .22 + i * .55
+		var height := .29 - i * .04
+		var tip := Vector3(-sin(angle), cos(angle), .12)
+		_oval(parent, tip * height * .46, Vector3(.077,height,.035), angle, main)
+		_oval(parent, tip * height * .39 + Vector3(0,0,.018), Vector3(.014,height*.71,.008), angle, trim)
+	_oval(parent, Vector3.ZERO, Vector3(.118,.112,.10), 0, Color("#ba7521"))
+	_oval(parent, Vector3(0,0,.047), Vector3(.069,.069,.032), 0, trim)
 
 
 static func _shop_piece(parent: Node3D, design: Array) -> void:
@@ -47,24 +91,23 @@ static func _shop_piece(parent: Node3D, design: Array) -> void:
 	var trim := Color(design[2])
 	match String(design[0]):
 		"plume":
-			_oval(parent, Vector3(-.52, 2.15, .16), Vector3(.24, .67, .13), -.56, main)
-			_oval(parent, Vector3(-.65, 2.07, .19), Vector3(.17, .50, .12), -.94, trim)
-			_oval(parent, Vector3(-.39, 1.88, .27), Vector3(.25, .20, .14), 0, trim)
+			_plume(parent, main, trim)
 		"scarf":
-			_oval(parent, Vector3(0, 1.14, .29), Vector3(.66, .18, .27), -.12, main)
-			_oval(parent, Vector3(-.11, .96, .37), Vector3(.22, .42, .11), -.28, main)
-			_oval(parent, Vector3(-.04, 1.14, .41), Vector3(.15, .14, .11), .0, trim)
+			_band(parent, main, trim)
+			_oval(parent, Vector3(-.09,-.135,.237), Vector3(.103,.32,.06), -.58, main)
+			_oval(parent, Vector3(-.023,-.101,.252), Vector3(.088,.22,.045), -.13, main)
 		"beads":
-			for i in range(-2, 3):
-				var x := i * .12
-				_oval(parent, Vector3(x, 1.02 + absf(x) * .34, .41 - absf(x) * .43),
-					Vector3.ONE * (.18 if i == 0 else .13), 0, trim if i == 0 else main)
+			for i in range(-4,5):
+				var x := i * .068
+				var at := Vector3(x, x * x * 1.65, .025 - x * x * 1.38)
+				_oval(parent, at, Vector3.ONE * (.117 if i == 0 else .078), 0, trim if i % 2 == 0 else main)
 		"badge":
-			var plate := BoxMesh.new()
-			plate.size = Vector3(.28, .26, .07)
-			var brooch := _mesh(parent, plate, Vector3(-.22, 1.03, .37), main)
-			brooch.rotation.z = PI / 4.0
-			_oval(parent, Vector3(-.22, 1.03, .42), Vector3(.16, .16, .10), 0, trim)
+			for i in 2:
+				var plate := BoxMesh.new()
+				plate.size = Vector3(.166,.166,.054) * (1.0 if i == 0 else .72)
+				var pin := _mesh(parent, plate, Vector3(0,0,i*.027), trim if i == 0 else main)
+				pin.rotation.z = PI / 4.0
+			_oval(parent, Vector3(0,0,.05), Vector3(.085,.085,.061), 0, trim)
 
 
 static func _oval(parent: Node3D, at: Vector3, size: Vector3, angle: float, ink: Color) -> void:
@@ -81,10 +124,10 @@ static func _oval(parent: Node3D, at: Vector3, size: Vector3, angle: float, ink:
 static func _mesh(parent: Node3D, shape: Mesh, at: Vector3, ink: Color) -> MeshInstance3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = ink
-	material.roughness = .82
+	material.roughness = .47
 	material.emission_enabled = true
 	material.emission = ink
-	material.emission_energy_multiplier = .22
+	material.emission_energy_multiplier = .06
 	var piece := MeshInstance3D.new()
 	piece.mesh = shape
 	piece.material_override = material

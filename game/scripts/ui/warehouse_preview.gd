@@ -93,7 +93,7 @@ func show_warehouse(title: String, animate := false) -> void:
 	_reveal.tween_property(barn, "modulate:a", 1.0, .23)
 
 
-func show_monkey(kind: StringName, item: StringName) -> void:
+func show_monkey(kind: StringName, item: StringName, tone := 0) -> void:
 	if not _monkey_stage:
 		_monkey_stage = SubViewport.new()
 		_monkey_stage.size = Vector2i(320, 320)
@@ -108,7 +108,7 @@ func show_monkey(kind: StringName, item: StringName) -> void:
 		_monkey_picture.texture = _monkey_stage.get_texture()
 	if _monkey:
 		_monkey.free()
-	_monkey = Studio.figure(String(kind))
+	_monkey = Studio.figure(String(kind), false, tone)
 	_monkey_stage.add_child(_monkey)
 	_monkey.position = Vector3(0, -.87, 0)
 	_monkey.rotation.y = -.42

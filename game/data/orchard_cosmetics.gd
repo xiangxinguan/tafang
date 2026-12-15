@@ -1,5 +1,6 @@
 extends RefCounted
 
+const TONES := ["原色", "蜜金", "霜蓝", "绯红"]
 const WAREHOUSE_SLOTS := [&"roof", &"plaque", &"lamp"]
 const MONKEY_SLOTS := [&"dart", &"coconut", &"net", &"crossbow", &"drum", &"king"]
 const SLOTS := {
@@ -63,3 +64,7 @@ static func next_text(total: int) -> String:
 	if reward.is_empty():
 		return "已解锁月夜蕉仓和全战役徽章"
 	return "再得 %d 星可解锁 %s" % [reward.stars - total, reward.name]
+
+
+static func tone(look: Dictionary, slot: StringName) -> int:
+	return clampi(int(look.get(String(slot) + "_tone", 0)), 0, TONES.size() - 1)

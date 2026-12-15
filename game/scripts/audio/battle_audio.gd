@@ -64,7 +64,7 @@ func _ready() -> void:
 	tracks.level_id = battle.level_id
 	add_child(tracks)
 	add_child(voices)
-	battle.fired.connect(_fire)
+	fx.projectiles.released.connect(_fire)
 	battle.bear_warned.connect(_play.bind(&"bear_charge"))
 	battle.module_triggered.connect(func(key: StringName, at: Vector2) -> void:
 		_play(at, StringName("module_" + String(key))))
@@ -83,7 +83,7 @@ func _ready() -> void:
 	fx.reward_shown.connect(func(at: Vector2) -> void: voices.play_cue(&"reward", COMBAT.reward, at, true))
 
 
-func _fire(kind: String, at: Vector2, _attack: Dictionary, slot: int) -> void:
+func _fire(kind: String, at: Vector2, slot: int) -> void:
 	var cue := &"king_swing" if kind == "king" else StringName(kind + "_launch")
 	voices.play_cue(cue, COMBAT[cue], at, false, Voices.MIN_SPACING_MS, slot)
 

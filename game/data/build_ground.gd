@@ -1,8 +1,8 @@
 extends RefCounted
 
 const AREA := Rect2(0, 0, 968, 536)
-const CELL := 48
-const ORIGIN := Vector2(4, 4)
+const CELL := 64
+const ORIGIN := Vector2(4, 21)
 const HALF := Vector2(CELL, CELL) * 0.5
 const FOOTPRINT := CELL * 0.5
 const GROVES := [Vector2(76,67), Vector2(361,63), Vector2(626,70), Vector2(893,75),
@@ -28,8 +28,8 @@ var cells: Dictionary[Vector2, int] = {}
 
 func setup(level_id: int, route: Array) -> void:
 	cells.clear()
-	for y in range(4, int(AREA.end.y) - CELL + 1, CELL):
-		for x in range(4, int(AREA.end.x) - CELL + 1, CELL):
+	for y in range(int(ORIGIN.y), int(AREA.end.y) - CELL + 1, CELL):
+		for x in range(int(ORIGIN.x), int(AREA.end.x) - CELL + 1, CELL):
 			var point := Vector2(x, y) + HALF
 			if allows(level_id, route, point):
 				cells[point] = -1

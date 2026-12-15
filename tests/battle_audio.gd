@@ -106,14 +106,17 @@ func group_attacks(board: Board) -> void:
 	var now := board.fx.clock
 	var order := pool._order
 	battle.fired.emit("coconut", Vector2(200, 200), attack, 0)
+	check(pool._order == order, "windup precedes launch")
+	projectiles.advance(now + .23)
 	check(pool._order == order + 1, "one coconut launch")
-	projectiles.advance(now + .41)
+	projectiles.advance(now + .50)
 	check(pool._order == order + 2, "one explosion for three targets")
 	projectiles.advance(now + .70)
 	check(pool._order == order + 2, "explosion cannot repeat on subsequent frames")
 
 	order = pool._order
 	battle.fired.emit("drum", Vector2(200, 200), attack, 1)
+	projectiles.advance(now + .20)
 	check(pool._order == order + 1, "one drum strike before the hops")
 	projectiles.advance(now + .70)
 	check(pool._order == order + 4, "all three arrivals keep their cue in one rendered frame")

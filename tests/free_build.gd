@@ -6,9 +6,9 @@ const Save := preload("res://scripts/save/campaign_save.gd")
 const Ground := preload("res://data/build_ground.gd")
 const Main := preload("res://scenes/main.tscn")
 const DEFENSE_SPOTS := [
-	[Vector2(412,268), Vector2(604,268), Vector2(364,268), Vector2(700,316), Vector2(556,268), Vector2(460,268)],
-	[Vector2(460,220), Vector2(700,268), Vector2(268,316), Vector2(412,220), Vector2(508,220), Vector2(556,220)],
-	[Vector2(508,220), Vector2(172,268), Vector2(556,268), Vector2(268,76), Vector2(508,316), Vector2(460,76)],
+	[Vector2(292,309), Vector2(676,309), Vector2(356,309), Vector2(740,309), Vector2(612,309), Vector2(548,309)],
+	[Vector2(420,245), Vector2(484,181), Vector2(484,245), Vector2(228,309), Vector2(740,309), Vector2(420,181)],
+	[Vector2(484,245), Vector2(164,245), Vector2(484,309), Vector2(548,245), Vector2(292,53), Vector2(548,309)],
 ]
 
 class TestSave extends Save:
@@ -109,7 +109,7 @@ func test_input() -> void:
 	move_pointer(Vector2(570, 60))
 	check(screen.dock.heading.text == screen.battle.level.name, "leaving the card restores the level title")
 	click(dart_card)
-	var at := Vector2(220, 316)
+	var at := Vector2(292, 309)
 	move_pointer(Vector2(24, 88) + at)
 	check(screen.board.building and screen.dock.detail.text == Campaign.MONKEYS.dart.intro
 		and screen.dock.note.text == "点高亮方格放置", "selected ability remains while aiming to place")
@@ -210,7 +210,7 @@ func test_placement_and_save() -> void:
 	battle = Battle.new()
 	root.add_child(battle)
 	var former_tile := Vector2(412, 172)
-	var unchanged_tile := Vector2(220, 316)
+	var unchanged_tile := Vector2(356, 309)
 	battle.setup(1, {"coins": 97, "wave": 2, "towers": {
 		8: {"kind": "dart", "position": former_tile, "upgraded": true, "cooldown": 0.0},
 		9: {"kind": "dart", "position": unchanged_tile, "upgraded": false, "cooldown": 0.0}}})

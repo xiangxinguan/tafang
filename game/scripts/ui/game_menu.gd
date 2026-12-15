@@ -7,6 +7,7 @@ signal continue_requested
 signal daily_requested
 signal rules_requested
 signal orchard_requested
+signal gallery_requested
 signal audio_requested
 
 const Style := preload("res://scripts/ui/orchard_style.gd")
@@ -20,7 +21,7 @@ const Warehouse := preload("res://scenes/warehouse.tscn")
 const WAREHOUSE_VIEW := preload("res://scripts/ui/warehouse_view.gd")
 const ICON := preload("res://assets/icon.png")
 const FIELD := preload("res://assets/landscape/maps/level_1.webp")
-const RAVINE := preload("res://assets/landscape/maps/level_4.webp")
+const Air := preload("res://scripts/ui/garden_air.gd")
 const SCREEN := Rect2(0, 0, 1280, 720)
 const PALE := Color("#d8e6cb")
 
@@ -37,26 +38,22 @@ func _ready() -> void:
 
 
 func _title() -> void:
-	_image(self, RAVINE, SCREEN)
-	var shade := Gradient.new()
-	shade.offsets = PackedFloat32Array([0.0, 0.53, 1.0])
-	shade.colors = PackedColorArray([Color("#13281cf7"), Color("#182b21df"), Color("#172a235e")])
-	var light := GradientTexture2D.new()
-	light.gradient = shade
-	light.fill_from = Vector2(0, 0.4)
-	light.fill_to = Vector2(1, 0.4)
-	_image(self, light, SCREEN)
-	Style.box(self, Rect2(756, 157, 365, 365), Color("#263b2b"), 18, Color("#dfb76a"), 10)
-	_image(self, ICON, Rect2(765, 166, 347, 347))
-	Style.label(self, "猴子塔防", Vector2(128, 233), 100)
-	var start := Style.button(self, "开始游戏", Rect2(139, 388, 310, 74), "green")
+	Air.background(self)
+	var title := Style.label(self, "猴子塔防", Vector2(0, 207), 108, Color("#fff1b5"))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.size.x = 1280
+	title.add_theme_color_override("font_outline_color", Color("#164e3d"))
+	title.add_theme_constant_override("outline_size", 18)
+	title.add_theme_color_override("font_shadow_color", Color("#103526a0"))
+	title.add_theme_constant_override("shadow_offset_y", 10)
+	title.add_theme_constant_override("shadow_outline_size", 14)
+	var start := Style.button(self, "开始游戏", Rect2(485, 400, 310, 74), "green")
 	start.add_theme_font_size_override("font_size", 31)
 	start.pressed.connect(enter_requested.emit)
 
 
 func _hub() -> void:
-	_image(self, RAVINE, SCREEN)
-	Style.box(self, SCREEN, Color("#152a22ea"))
+	Air.background(self, Color("#12373338"))
 	Style.box(self, Rect2(52, 29, 1176, 74), Color("#243d30"), 15, Color("#52694c"), 5)
 	_image(self, ICON, Rect2(66, 39, 54, 54))
 	Style.label(self, "猴子塔防", Vector2(136, 42), 32)
@@ -74,7 +71,7 @@ func _hub() -> void:
 
 
 func _campaign() -> void:
-	Style.box(self, Rect2(52, 130, 628, 530), Color("#284634"), 17, Color("#6f8457"), 7)
+	Style.box(self, Rect2(52, 130, 628, 530), Color("#224635ed"), 17, Color("#6f8457"), 7)
 	Style.label(self, "战役", Vector2(80, 148), 40)
 	var levels := Data.LEVELS.size()
 	Style.label(self, "通关 %d/%d  ·  累计 %d/%d 星" % [save.best, levels, save.total_stars(), levels * 3],
@@ -90,7 +87,7 @@ func _campaign() -> void:
 
 
 func _challenges() -> void:
-	Style.box(self, Rect2(706, 130, 522, 266), Color("#263f47"), 17, Color("#608283"), 6)
+	Style.box(self, Rect2(706, 130, 522, 266), Color("#21424aef"), 17, Color("#608283"), 6)
 	Style.label(self, "挑战", Vector2(732, 153), 35)
 	Style.box(self, Rect2(732, 221, 226, 151), Color("#344f57"), 12, Color("#658186"))
 	Style.box(self, Rect2(976, 221, 226, 151), Color("#344f57"), 12, Color("#658186"))
@@ -101,18 +98,22 @@ func _challenges() -> void:
 
 
 func _orchard() -> void:
-	Style.box(self, Rect2(706, 418, 522, 242), Color("#514330"), 17, Color("#97805a"), 6)
-	Style.label(self, "蕉园管理", Vector2(732, 443), 35)
+	Style.box(self, Rect2(706, 418, 252, 242), Color("#59432bef"), 17, Color("#d8ad65"), 6)
 	var tier := save.warehouse_tier
-	Style.label(self, "%s · 容量 %d 串" % [Prep.WAREHOUSES[tier], Prep.CAPACITIES[tier]],
-		Vector2(736, 504), 19)
-	Style.button(self, "我的蕉园", Rect2(736, 563, 233, 61)).pressed.connect(orchard_requested.emit)
+	Style.label(self, "%s · %d 串" % [Prep.WAREHOUSES[tier], Prep.CAPACITIES[tier]], Vector2(728, 438), 19)
 	var barn := Warehouse.instantiate() as WAREHOUSE_VIEW
-	barn.position = Vector2(1096, 564)
-	barn.scale = Vector2.ONE * 1.66
+	barn.position = Vector2(832, 530)
+	barn.scale = Vector2.ONE * 1.48
 	barn.tier = tier
 	barn.appearance = appearance
 	add_child(barn)
+	Style.button(self, "我的蕉园", Rect2(729, 580, 206, 58)).pressed.connect(orchard_requested.emit)
+	Style.box(self, Rect2(976, 418, 252, 242), Color("#184942f2"), 17, Color("#e2b960"), 6)
+	Style.label(self, "六种猴塔 · 十二种形态", Vector2(1006, 438), 19)
+	_image(self, preload("res://assets/towers/dart.png"), Rect2(982, 485, 82, 82))
+	_image(self, preload("res://assets/towers/drum.png"), Rect2(1132, 485, 82, 82))
+	_image(self, preload("res://assets/towers/king.png"), Rect2(1043, 460, 116, 116))
+	Style.button(self, "3D 猴塔图鉴", Rect2(999, 580, 206, 58), "blue").pressed.connect(gallery_requested.emit)
 
 
 func _image(parent: Control, texture: Texture2D, area: Rect2) -> void:

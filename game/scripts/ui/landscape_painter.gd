@@ -4,7 +4,7 @@ const Ground := preload("res://data/build_ground.gd")
 const Route := preload("res://data/battle_route.gd")
 const Dressing := preload("res://scripts/ui/landscape_dressing.gd")
 const Surface := preload("res://assets/landscape/terrain.gdshader")
-const Grass := preload("res://assets/landscape/ground_atlas.png")
+const GARDEN := "res://assets/landscape/gardens/garden_%d.png"
 
 var level_id: int
 var route: PackedVector2Array
@@ -13,7 +13,7 @@ var route: PackedVector2Array
 func _ready() -> void:
 	var terrain_material := ShaderMaterial.new()
 	terrain_material.shader = Surface
-	terrain_material.set_shader_parameter("ground_atlas", Grass)
+	terrain_material.set_shader_parameter("garden", load(GARDEN % level_id))
 	terrain_material.set_shader_parameter("level", level_id)
 	var path := Route.rounded(route)
 	var shader_route := path.duplicate()

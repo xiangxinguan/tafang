@@ -147,7 +147,7 @@ func _describe(animate: bool) -> void:
 	_bundle.disabled = bundle > save.wallet.balance
 	_moon.disabled = not save.owns(&"campaign_badge")
 	if _monkeys:
-		preview.show_monkey(_slot, item)
+		preview.show_monkey(_slot, item, Cosmetics.tone(look, _slot))
 	else:
 		look[_slot] = item
 		preview.barn.appearance = look

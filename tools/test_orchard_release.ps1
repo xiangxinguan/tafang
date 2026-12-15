@@ -20,7 +20,7 @@ Run-GameCheck @('--headless', '--import')
 $headless = @('--display-driver', 'headless', '--audio-driver', 'WASAPI')
 foreach ($test in @('free_build', 'ravine_campaign', 'boss_finale', 'projectile_motion',
                     'battle_audio', 'orchard_prep', 'orchard_cosmetics', 'daily_garden', 'rule_challenges',
-                    'tower_tactics')) {
+                    'tower_tactics', 'monkey_variants', 'monkey_gallery')) {
     $file = (Resolve-Path -LiteralPath (Join-Path $legacyTests "$test.gd")).Path
     Run-GameCheck ($headless + @('--script', $file))
 }

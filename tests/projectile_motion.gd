@@ -22,12 +22,13 @@ func _check(ok: bool, message: String) -> void:
 func _run() -> void:
 	for kind: String in Data.TOWERS:
 		_check_attack(kind)
+		_check_attack(kind, true)
 	await create_timer(.10).timeout
 	print("Projectile motion: %d checks, %d failures" % [checks, failures])
 	quit(int(failures > 0))
 
 
-func _check_attack(kind: String) -> void:
+func _check_attack(kind: String, upgraded := false) -> void:
 	var battle := Battle.new()
 	battle.setup(6, {})
 	root.add_child(battle)
@@ -35,7 +36,7 @@ func _check_attack(kind: String) -> void:
 	board.battle = battle
 	root.add_child(board)
 	board.pause(true)
-	var anchor: Vector2 = battle.ground.cells.keys()[65]
+	var anchor: Vector2 = battle.ground.cells.keys()[battle.ground.cells.size() >> 1]
 	battle.coins = 500
 	var id := battle.build_tower(anchor, kind)
 	if id < 0:
@@ -43,6 +44,8 @@ func _check_attack(kind: String) -> void:
 		board.free()
 		battle.free()
 		return
+	if upgraded:
+		_check(battle.upgrade(id), kind + ": tower could be upgraded before attack")
 	var target := Battle.Animal.new("mouse", anchor + Vector2(100, 15))
 	target.health = 1
 	target.distance = 100.0
@@ -63,24 +66,62 @@ func _check_attack(kind: String) -> void:
 	_check(shot.kind == kind and shot.target == target, kind + ": correct projectile and target")
 	_check(shot.duration > 0 and fx.hits[0].time > fx.clock, kind + ": sparks wait for arrival")
 	battle.speed = 2
+	fx._process(shot.windup * .30)
+	board.cast_layer.sync(1.0 / 60.0)
+	var figure = board.cast_layer.monkeys[id]
+	var rig: Skeleton3D = figure.motion.rig
+	var arm := rig.find_bone("ElbowR")
+	var palm := rig.find_bone("HandR")
+	var posed := rig.get_bone_global_pose(palm).origin
+	if kind == "crossbow":
+		_check(figure.motion.bow.rotation.x > 1.0, "bow moved into the hands")
+	_check(posed.distance_to(rig.get_bone_global_rest(palm).origin) > .28, kind + ": hand raised")
+	_check(rig.get_bone_pose_rotation(arm) != Quaternion.IDENTITY, kind + ": elbow bent")
+	_check(not shot.released and shot.model.position.distance_to(shot.grip) < .41,
+		kind + ": held before release")
+	fx._process((shot.starts - fx.clock) / 2.0)
+	board.cast_layer.sync(.025)
+	var release_point := shot.grip
+	_check(shot.released and shot.enhanced == upgraded, kind + ": release on the attack clock")
 	fx._process(shot.duration / 4.0)
 	board.cast_layer.sync(1.0 / 60.0)
 	_check(shot.model != null and shot.model.visible, kind + ": 3D projectile visible midflight")
 	_check(board.cast_layer.wildlife.has(target), kind + ": target stays visible until impact")
+	if kind != "king":
+		_check(shot.grip.is_equal_approx(release_point) and shot.model.position.distance_to(shot.grip) > .25,
+			kind + ": free flight from the hand")
+	else:
+		_check(not shot.grip.is_equal_approx(release_point), kind + ": staff follows the turn")
+	if kind == "king":
+		var skin := shot.model.get_child(0) as MeshInstance3D
+		_check(skin.mesh == figure.weapon.mesh and skin.material_override == figure.weapon.material_override,
+			"king uses the active character's textured prop")
+	else:
+		var form := "_upgraded" if upgraded else ""
+		_check(shot.model.scene_file_path.ends_with("/projectiles/" + kind + form + ".glb"),
+			kind + ": projectile matches the tower form")
+	_check(Board.FX.Projectiles.Trails.TINT[kind] != Board.FX.Projectiles.Trails.AURA[kind], kind + ": different upgrade trail")
+	_check(shot.trail.size() > 1, kind + ": trail follows the 3D object")
 	if kind == "drum":
 		_check(is_equal_approx(pending[1].starts, shot.arrives())
 			and pending[1].previous == target, "thunder bead jumps from the last hit")
 	elif kind == "king":
-		_check(not board.cast_layer.monkeys[id].weapon.visible, "held staff hidden during sweep")
+		var staff: Node3D = board.cast_layer.monkeys[id].weapon
+		_check(staff != null and not staff.visible, "held staff hidden during sweep")
 	elif kind == "net":
 		_check(shot.model.scale.x > 0.35, "mesh opened in flight")
-	_check(is_equal_approx(fx.clock, shot.duration / 2.0), kind + ": double speed updates the timeline")
+	_check(is_equal_approx(fx.clock, shot.starts + shot.duration / 2.0), kind + ": double speed updates the timeline")
 	_check(not fx.is_processing() and not board.is_processing(), kind + ": pause freezes rendering updates")
 	fx._process(1.0)
 	board.cast_layer.sync(1.0 / 60.0)
+	_check(fx.attacks.is_empty() and rig.get_bone_global_pose(palm).origin.is_equal_approx(
+		rig.get_bone_global_rest(palm).origin), kind + ": hands return to rest")
 	_check(fx.projectiles.flights.is_empty() and not board.cast_layer.wildlife.has(target),
 		kind + ": expired projectile and defeated model are cleared")
+	if kind == "crossbow":
+		_check(figure.motion.bow.transform.is_equal_approx(Transform3D.IDENTITY), "bow stowed")
 	if kind == "king":
-		_check(board.cast_layer.monkeys[id].weapon.visible, "staff returns after sweep")
+		var staff: Node3D = board.cast_layer.monkeys[id].weapon
+		_check(staff != null and staff.visible, "staff returns after sweep")
 	board.free()
 	battle.free()

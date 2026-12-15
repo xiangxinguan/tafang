@@ -9,8 +9,12 @@ func _initialize() -> void:
 
 
 func _render() -> void:
-	var animals_only := "--animals-only" in OS.get_cmdline_user_args()
-	var kinds := Data.ANIMALS if animals_only else Data.TOWERS + Data.ANIMALS
+	var args := OS.get_cmdline_user_args()
+	var kinds := Data.TOWERS + Data.ANIMALS
+	if "--animals-only" in args:
+		kinds = Data.ANIMALS
+	elif "--towers-only" in args:
+		kinds = Data.TOWERS
 	var result := DirAccess.make_dir_recursive_absolute("res://assets/animals")
 	if result != OK:
 		push_error(error_string(result))

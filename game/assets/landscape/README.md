@@ -1,5 +1,13 @@
 # 六关地图素材
 
+## 竹林远景与环境动效
+
+内置 ImageGen 生成的 [竹林远景](bamboo_valley.png) 用于启动页、主菜单、3D 图鉴和战场外框。`garden_air.gd` 在运行时绘制飘叶、光点和水纹。`daylight.gdshader` 在已烘焙的关卡底图上补光。离线烘焙保留原色，自定义路线在运行时通过地形着色器补光。
+
+**竹林远景生成提示词**
+
+Original widescreen 16:9 high-end hand-painted fantasy landscape background illustration for a Chinese bamboo-valley adventure game. Beautifully art-directed luminous jade and teal bamboo grove at golden morning, crisp richly layered carved bark and dewy bamboo leaves framing far left and far right edges, overhead branches with a few glowing amber silk lanterns, soft diagonal honey sunbeams from upper left through foliage, delicate flecks of pollen and drifting leaves catching the light. Beyond the grove, layers of misty turquoise karst peaks, small elegant Chinese timber pavilion with sweeping upturned tiled roof on the right hillside, waterfalls descending into a clear calm blue-green stream, clusters of warm orange wildflowers and lush ferns on mossy boulders in the bottom corners, smooth mossy stone clearing in lower center. Cinematic depth with painterly soft distant forms and fine brushwork in foreground, exceptionally inviting, light and colorful, polished 3D animation environment concept art. IMPORTANT keep the middle 40 percent wide open with soft pale luminous mist and very few details so game characters can stand out when overlaid later. Full bleed, eye-level landscape perspective, no characters, no animals, no lettering, no signs, no UI, no logo, no border, no text anywhere.
+
 ## 新图标与蕉仓图集
 
 内置 ImageGen 生成了 [游戏图标](../icon.png) 和 [蕉仓图集](warehouse_atlas.png)。蕉仓图集从左到右为竹编仓、加固仓和守园站，由独立仓库节点同时用于战斗与蕉园预览。
@@ -15,6 +23,8 @@ Create one sprite atlas of three original banana warehouses for a polished minia
 `ground_atlas.png` 和 `scenery_atlas.png` 由内置 ImageGen 生成。地表图集从左到右、从上到下对应第 1 至第 6 关。场景图集的六个区域由 `landscape_dressing.gd` 按原地形坐标绘制。场景图集保留透明通道。
 
 ## 高清底图
+
+六关改用 [独立地表原画与提示词](gardens/README.md)。`landscape_painter.gd` 按关卡加载 `gardens/garden_1.png` 至 `garden_6.png`，`terrain.gdshader` 根据实际路线绘制土路、石道和水岸。旧地表图集保留作历史素材。
 
 `maps/level_1.webp` 到 `maps/level_6.webp` 是 1936 × 1072 的关卡底图。场景、道路和水岸烘焙为一张带 Mipmap 的纹理，战役预览和每日守园共用。方格、3D 角色、投射物和效果仍在战斗中实时绘制。
 

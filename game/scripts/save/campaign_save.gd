@@ -67,10 +67,11 @@ func owns(item: StringName) -> bool:
 	return item == &"" or wallet.owned.has(item) or (target > 0 and total_stars() >= target)
 
 
-func equip_appearance(slot: StringName, item: StringName) -> bool:
+func equip_appearance(slot: StringName, item: StringName, tone := -1) -> bool:
 	if not Cosmetics.allowed(slot, item) or not owns(item):
 		return false
 	var previous := appearance.duplicate()
+	_set_tone(slot, tone)
 	if item == &"":
 		appearance.erase(slot)
 	else:
@@ -82,10 +83,20 @@ func equip_appearance(slot: StringName, item: StringName) -> bool:
 	return true
 
 
-func buy_appearance(slot: StringName, item: StringName) -> bool:
+func _set_tone(slot: StringName, tone: int) -> void:
+	if not Cosmetics.MONKEY_SLOTS.has(slot) or tone < 0 or tone >= Cosmetics.TONES.size():
+		return
+	var key := String(slot) + "_tone"
+	if tone == 0:
+		appearance.erase(key)
+	else:
+		appearance[key] = tone
+
+
+func buy_appearance(slot: StringName, item: StringName, tone := -1) -> bool:
 	if not Cosmetics.allowed(slot, item) or not Cosmetics.PRICES.has(item) or owns(item):
 		return false
-	return _purchase({slot: item}, Cosmetics.PRICES[item], Cosmetics.SLOTS[slot].items[item])
+	return _purchase({slot: item}, Cosmetics.PRICES[item], Cosmetics.SLOTS[slot].items[item], tone)
 
 
 func bamboo_set_price() -> int:
@@ -100,12 +111,13 @@ func equip_bamboo_set() -> bool:
 	return _purchase(Cosmetics.BAMBOO_SET, bamboo_set_price(), "苔竹蕉仓套装")
 
 
-func _purchase(items: Dictionary, price: int, title: String) -> bool:
+func _purchase(items: Dictionary, price: int, title: String, tone := -1) -> bool:
 	var funds := wallet.snapshot()
 	var look := appearance.duplicate()
 	if price > 0 and not wallet.spend(price, title):
 		return false
 	for slot: StringName in items:
+		_set_tone(slot, tone)
 		wallet.owned[items[slot]] = true
 		appearance[slot] = items[slot]
 	_write()

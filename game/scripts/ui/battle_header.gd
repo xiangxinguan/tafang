@@ -2,6 +2,7 @@ extends Control
 
 signal pause_requested
 
+const Air := preload("res://scripts/ui/garden_air.gd")
 const Battle := preload("res://scripts/battle/orchard_battle.gd")
 const Data := preload("res://data/campaign.gd")
 const Style := preload("res://scripts/ui/orchard_style.gd")
@@ -40,7 +41,13 @@ func _ready() -> void:
 func _field_frame() -> void:
 	var palette := Gradient.new()
 	var tone: Color = MAP_TONES[level_id - 1]
-	palette.colors = PackedColorArray([tone, tone.darkened(0.55)])
+	var grove := TextureRect.new()
+	grove.texture = Air.VALLEY
+	grove.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	grove.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	grove.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(grove)
+	palette.colors = PackedColorArray([Color(tone.darkened(.29), .77), Color(tone.darkened(.44), .84)])
 	var backdrop := GradientTexture2D.new()
 	backdrop.gradient = palette
 	backdrop.fill_from = Vector2(0.31, 0.03)
@@ -50,7 +57,7 @@ func _field_frame() -> void:
 	matte.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	matte.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(matte)
-	Style.box(self, Rect2(17, 81, 982, 552), Color("#1c241c"), 7, tone.lightened(0.23), 7)
+	Style.box(self, Rect2(17, 81, 982, 552), Color("#1c241c"), 7, Color("#e5bd75"), 7)
 
 
 func _create_hud() -> void:

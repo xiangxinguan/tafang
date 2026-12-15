@@ -1,29 +1,71 @@
 extends Sprite2D
 
+const Motion := preload("res://scripts/ui/monkey_motion.gd")
 const Studio := preload("res://scripts/ui/cast_studio.gd")
 const Battle := preload("res://scripts/battle/orchard_battle.gd")
 const FX := preload("res://scripts/ui/battle_fx.gd")
 const Accessory := preload("res://scripts/ui/monkey_accessory.gd")
 const SIZE := Vector2i(968, 536)
 const PIXELS := 24.0
-const TILT := PI / 4.5
+const FEET := Vector2(0, 17)
+const MONKEY_SCALE := 1.50
+const TILT := PI / 6.0
+const TOP_SCALE := {"dart":1.40, "coconut":1.43, "crossbow":1.39, "king":1.15, "drum":1.30, "net":1.27}
 
 class Figure:
-	var root: Node3D
+	var root := Node3D.new()
 	var map_position: Vector2
 	var feet: Array[Node3D] = []
 	var tail: Node3D
 	var cargo: Node3D
 	var weapon: Node3D
+	var motion: Motion
+	var heading := -.34
+	var tone := 0
+	var upgraded := false
+	var _model: Node3D
 
-	func _init(stage: SubViewport, kind: String) -> void:
-		root = Studio.figure(kind)
+	func _init(stage: SubViewport, kind: String, improved := false, color_index := 0, detail: PackedScene = null) -> void:
+		tone = color_index
 		stage.add_child(root)
-		for n in root.find_children("Foot*", "Node3D", true, false):
+		show_model(kind, improved, detail)
+
+	func show_model(kind: String, improved: bool, detail: PackedScene = null) -> void:
+		if _model:
+			root.remove_child(_model)
+			_model.queue_free()
+		upgraded = improved
+		_model = Studio.figure(kind, upgraded, tone, detail)
+		root.add_child(_model)
+		feet.clear()
+		for n in _model.find_children("Foot*", "Node3D", true, false):
 			feet.append(n)
-		tail = root.find_child("Tail", true, false)
-		cargo = root.find_child("Cargo", true, false)
-		weapon = root.find_child("Weapon", true, false)
+		tail = _model.find_child("Tail", true, false)
+		cargo = _model.find_child("Cargo", true, false)
+		weapon = _model.find_child("Weapon", true, false)
+		if Studio.MONKEYS.has(kind):
+			motion = Motion.new(_model, kind, upgraded)
+			var gear := root.get_node_or_null("OrchardAccessory") as Node3D
+			if gear:
+				Accessory.fit(gear, upgraded)
+
+	func perform(shot: FX.Projectiles.Flight, clock: float) -> bool:
+		var time := clock - shot.starts
+		var active := motion.pose(shot.kind, time, shot.windup, shot.duration)
+		root.rotation = Vector3(motion.lean, heading + motion.spin, 0)
+		if weapon:
+			if not shot.staff_mesh:
+				var prop := weapon as MeshInstance3D
+				shot.staff_mesh = prop.mesh
+				shot.staff_finish = prop.material_override
+				shot.actor_scale = root.scale.x
+			weapon.visible = time >= shot.duration
+		if shot.kind == "king" or not shot.in_flight:
+			shot.grip = root.transform * motion.grip
+			shot.hand_basis = root.basis.orthonormalized()
+		if not active:
+			root.rotation = Vector3(0, heading, 0)
+		return active
 
 	func walk(phase: float) -> void:
 		var stride := sin(phase) * 0.43
@@ -63,7 +105,7 @@ func _resize_stage() -> void:
 	if design.x <= 0.0 or design.y <= 0.0:
 		return
 	var ratio := Vector2(window.size) / design
-	var density := clampf(minf(ratio.x, ratio.y), 1.0, 1.45)
+	var density := clampf(minf(ratio.x, ratio.y) * 1.38, 1.38, 1.90)
 	var pixels := Vector2i((Vector2(SIZE) * density).round())
 	if pixels != stage.size:
 		stage.size = pixels
@@ -78,7 +120,7 @@ func _remove_monkey(id: int) -> void:
 		monkeys.erase(id)
 		_redraw_stage = true
 	fx.aim.erase(id)
-	fx.kicks.erase(id)
+	fx.attacks.erase(id)
 
 
 func ground(point: Vector2) -> Vector3:
@@ -86,12 +128,16 @@ func ground(point: Vector2) -> Vector3:
 	return Vector3(offset.x / PIXELS, 0.0, offset.y / (PIXELS * sin(TILT)))
 
 
+func project(point: Vector3) -> Vector2:
+	return Vector2(SIZE) * .5 + Vector2(point.x, point.z * sin(TILT) - point.y * cos(TILT)) * PIXELS
+
+
 func sync(delta: float) -> void:
 	var has_projectiles: bool = not fx.projectiles.flights.is_empty()
 	_redraw_stage = _redraw_stage or _had_projectiles or has_projectiles
 	_had_projectiles = has_projectiles
-	fx.projectiles.sync(stage, ground, fx.clock)
 	_sync_monkeys(delta)
+	fx.projectiles.sync(stage, ground, project, fx.clock)
 	_sync_wildlife()
 	if _redraw_stage:
 		stage.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -107,33 +153,37 @@ func _sync_monkeys(delta: float) -> void:
 	for id: int in battle.towers:
 		var tower: Dictionary = battle.towers[id]
 		if not monkeys.has(id):
-			monkeys[id] = Figure.new(stage, tower.kind)
+			monkeys[id] = Figure.new(stage, tower.kind, tower.upgraded,
+				Studio.Cosmetics.tone(appearance, tower.kind))
 			var item := StringName(appearance.get(StringName(tower.kind), &""))
 			if item != &"":
-				Accessory.attach(monkeys[id].root, item)
+				Accessory.attach(monkeys[id].root, item, tower.upgraded)
 			monkeys[id].root.rotation.y = -0.34
-			monkeys[id].root.position = ground(tower.position)
+			monkeys[id].root.position = ground(tower.position + FEET)
 			_redraw_stage = true
 		var monkey: Figure = monkeys[id]
+		if monkey.upgraded != tower.upgraded:
+			monkey.show_model(tower.kind, tower.upgraded)
+			_redraw_stage = true
 		var actor := monkey.root
-		var size := 1.08 if tower.upgraded else 1.0
+		var size := MONKEY_SCALE * (1.08 if tower.upgraded else 1.0)
+		if tower.position.y < 64:
+			size = minf(size, TOP_SCALE[tower.kind])
 		if not is_equal_approx(actor.scale.x, size):
 			actor.scale = Vector3.ONE * size
 			_redraw_stage = true
 		if fx.aim.has(id):
 			var target := Vector2.from_angle(fx.aim[id])
 			var angle := atan2(target.x, target.y / sin(TILT))
-			var rotation := actor.rotation
-			var yaw := angle_difference(rotation.y, angle)
-			var pitch := -fx.kick(id) * 0.031
-			if absf(yaw) > 0.002 or absf(pitch - rotation.x) > 0.0003:
-				actor.rotation = Vector3(pitch, rotation.y + yaw * minf(1.0, delta * 16.0), 0)
+			var yaw := angle_difference(monkey.heading, angle)
+			if absf(yaw) > .002:
+				monkey.heading += yaw * minf(1.0, delta * battle.speed * 22.0)
+				actor.rotation.y = monkey.heading
 				_redraw_stage = true
-		if monkey.weapon:
-			var armed := not fx.projectiles.staff_in_motion(id, fx.clock)
-			if monkey.weapon.visible != armed:
-				monkey.weapon.visible = armed
-				_redraw_stage = true
+		if fx.attacks.has(id):
+			if not monkey.perform(fx.attacks[id], fx.clock):
+				fx.attacks.erase(id)
+			_redraw_stage = true
 
 
 func _sync_wildlife() -> void:

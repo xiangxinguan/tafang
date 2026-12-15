@@ -76,6 +76,7 @@ func pause(value: bool) -> void:
 	fx.set_process(not value)
 	audio.pause(value)
 	terrain.warehouse.pause(value)
+	terrain.air.set_process(not value)
 
 
 func _refresh_module() -> void:
@@ -89,33 +90,20 @@ func _refresh_grid() -> void:
 
 
 func _draw_tiles() -> void:
-	var available := PackedVector2Array()
-	var occupied := PackedVector2Array()
+	if not building:
+		return
 	for at: Vector2 in battle.ground.cells:
 		var rect := Ground.square(at).grow(-1.5)
 		var free := battle.ground.cells[at] == -1
-		if building and free:
+		if free:
 			tiles.draw_rect(rect, Color("#e3f5bd37"))
 			tiles.draw_rect(rect, Color("#263b26be"), false, 2.8, true)
 			tiles.draw_rect(rect, Color("#edf8cbec"), false, 1.2, true)
-			continue
-		var strokes := available if free else occupied
-		for corner: Vector2 in [rect.position, Vector2(rect.end.x, rect.position.y),
-				Vector2(rect.position.x, rect.end.y), rect.end]:
-			var inward := (at - corner).sign() * 5.5
-			strokes.append(corner + Vector2(inward.x, 0))
-			strokes.append(corner)
-			strokes.append(corner)
-			strokes.append(corner + Vector2(0, inward.y))
-	if not available.is_empty():
-		tiles.draw_multiline(available, Color("#d4e5b930"), 1.1, true)
-	if not occupied.is_empty():
-		tiles.draw_multiline(occupied, Color("#fff1a37c"), 1.1, true)
 
 
 func _draw() -> void:
 	for tower: Dictionary in battle.towers.values():
-		_shadow(tower.position, 19.0)
+		_plinth(tower.position + Cast.FEET, tower.upgraded)
 	for animal in battle.animals:
 		_shadow(cast_layer.visual_position(animal), 27.0 if animal.kind == "bear" else 15.0)
 	if building and hovering:
@@ -132,7 +120,7 @@ func _draw() -> void:
 			draw_circle(at, 2.3, Color("#fff9d1"), true, -1.0, true)
 			var portrait := Art.texture("towers", build_kind)
 			if portrait:
-				draw_texture_rect(portrait, Rect2(at + Vector2(-22, -40), Vector2(44, 44)), false,
+				draw_texture_rect(portrait, Rect2(at + Cast.FEET - Vector2(31, 58), Vector2(62, 62)), false,
 					Color(1, 1, 1, 0.68))
 		else:
 			draw_line(at - Vector2(7,7), at + Vector2(7,7), tint, 3, true)
@@ -142,6 +130,21 @@ func _draw() -> void:
 		var at: Vector2 = tower.position
 		_range(at, Data.tower_range(tower.kind, tower.get("specialization", &"")))
 		draw_rect(Ground.square(at).grow(-2), Color("#fff2ac"), false, 2.5, true)
+
+
+func _plinth(feet: Vector2, upgraded: bool) -> void:
+	# A shallow jade base keeps the feet legible on foliage and moonlit rock.
+	draw_set_transform(feet + Vector2.DOWN * 1.4, 0, Vector2(1, .48))
+	draw_circle(Vector2(1, 4), 24, Color("#14272951"), true, -1, true)
+	draw_circle(Vector2(0, 2), 22, Color("#203f3b"), true, -1, true)
+	draw_circle(Vector2.ZERO, 22, Color("#ffce65") if upgraded else Color("#d7d49e"), true, -1, true)
+	draw_circle(Vector2.ZERO, 20.6, Color("#366760") if upgraded else Color("#577665"), true, -1, true)
+	draw_arc(Vector2.ZERO, 18.5, .12, PI-.12, 22, Color("#a3d7bc94"), 1, true)
+	draw_circle(Vector2(0,-1), 14, Color("#172d29a2"), true, -1, true)
+	if upgraded:
+		for side: float in [-1.0,1.0]:
+			draw_arc(Vector2.ZERO, 21.8, side*PI*.5-.68, side*PI*.5+.68,16,Color("#fff1ac"),2.2,true)
+	draw_set_transform(Vector2.ZERO)
 
 
 func _shadow(at: Vector2, radius: float) -> void:
@@ -175,6 +178,6 @@ func _draw_indicators() -> void:
 		indicators.draw_rect(Rect2(pos + Vector2(-12, 13), Vector2(24 * health, 2)), Color("#ffe69a"))
 	for tower: Dictionary in battle.towers.values():
 		if tower.upgraded:
-			var p: Vector2 = tower.position + Vector2(-15, -5)
+			var p: Vector2 = tower.position + Vector2(-23, 12)
 			indicators.draw_colored_polygon(PackedVector2Array([p+Vector2.UP*5, p+Vector2.RIGHT*4,
 				p+Vector2.DOWN*5, p+Vector2.LEFT*4]), Color("#ffdb76"))

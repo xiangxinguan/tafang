@@ -38,6 +38,13 @@ func _draw() -> void:
 		var at := Ground.grove(level_id, i)
 		if i == int(theme[0]):
 			_theme_prop(at, theme)
+		elif i in [0, 3, 4, 7]:
+			# The painted corner clusters mark these blocked cells.
+			continue
+		elif level_id in [2, 5] and i % 2 == 0:
+			_theme_prop(at, theme)
+		elif level_id in [3, 4] and i == 6:
+			_rock(at, random)
 		else:
 			_grove(at, random)
 	var rocks: Array = Ground.ROCKS if level_id == 3 else Ground.RAVINE_ROCKS.get(level_id, [])
@@ -79,19 +86,19 @@ func _grove(at: Vector2, random: RandomNumberGenerator) -> void:
 			tint = Color("#d7f6db")
 		3:
 			atlas = GOLD_BAMBOO if random.randf() < 0.3 else JADE_BAMBOO
-			tint = Color("#d9dbb8")
+			tint = Color("#ffbc74")
 		4:
 			tint = Color("#d4f5e4")
 		5:
 			atlas = BLUE_BAMBOO if random.randf() < 0.7 else JADE_BAMBOO
-			tint = Color("#cfe9d5")
+			tint = Color("#ffebfc")
 		6:
 			atlas = BLUE_BAMBOO
-			tint = Color("#adbce7")
-	var width := random.randf_range(84.0, 138.0)
+			tint = Color("#dfd2ff")
+	var width := random.randf_range(82.0, 108.0)
 	var height := width * random.randf_range(0.63, 0.74)
 	var base := at + Vector2(random.randf_range(-6.0, 6.0), 24)
-	_shadow(base + Vector2(10, 0), width * 0.48, 0.51)
+	_shadow(base + Vector2(0, -height * .19), width * .37, .38)
 	if width < 115.0:
 		_paint_prop(atlas, base + Vector2(28, -9), Vector2(44, 39), tint.darkened(0.21), true)
 	_paint_prop(atlas, base, Vector2(width, height), tint, random.randf() > 0.5)
@@ -100,7 +107,7 @@ func _grove(at: Vector2, random: RandomNumberGenerator) -> void:
 func _theme_prop(at: Vector2, theme: Array) -> void:
 	var base := at + Vector2(0, 26)
 	var size: Vector2 = theme[2]
-	_shadow(base + Vector2(8, -5), size.x * 0.48, 0.52)
+	_shadow(base + Vector2(2, -size.y * .16), size.x * .37, .40)
 	if level_id == 6:
 		_glow(base + Vector2(22, -30), 50.0)
 	_paint_prop(theme[1], base, size, theme[3], false, Landmarks)
@@ -117,7 +124,10 @@ func _verge(random: RandomNumberGenerator) -> void:
 			var side := -1.0 if random.randf() < 0.5 else 1.0
 			var at := a + direction * step + direction.orthogonal() * side * random.randf_range(34, 44)
 			if Ground.AREA.grow(-17).has_point(at) and not Ground.near_line(at, Array(route), 33.0):
-				if level_id in [3, 4, 5, 6]:
+				if level_id == 6 and step % 2 == 0:
+					_glow(at, 11)
+					draw_circle(at, 2.0, Color("#ffdf87"), true, -1, true)
+				elif level_id in [3, 4, 5, 6]:
 					var tone := Color("#a5b7c8") if level_id == 6 else Color("#aea88a")
 					draw_set_transform(at, random.randf_range(-0.55, 0.55), Vector2(1, 0.61))
 					var radius := random.randf_range(1.6, 4.1)
@@ -224,6 +234,12 @@ func _bridge(at: Vector2, angle: float, width: float) -> void:
 			var x := lerpf(deck.position.x, deck.end.x, float(i) / 3)
 			draw_circle(Vector2(x, y), 4.1, Color("#614632"), true, -1, true)
 			draw_circle(Vector2(x - 0.5, y - 1), 2.6, Color("#dbb786"), true, -1, true)
+			if i in [0,3]:
+				var lantern := Vector2(x, y-6)
+				draw_line(Vector2(x,y),lantern,Color("#593825"),4,true)
+				draw_circle(lantern,5,Color("#813d22"),true,-1,true)
+				draw_circle(lantern,3.7,Color("#ffcf68"),true,-1,true)
+				draw_circle(lantern-Vector2.ONE,2,Color("#fff3b0"),true,-1,true)
 	draw_set_transform(Vector2.ZERO)
 
 

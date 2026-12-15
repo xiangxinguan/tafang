@@ -16,18 +16,22 @@ const TacticsPanel := preload("res://scripts/ui/tower_tactics_panel.gd")
 class Portrait extends Node2D:
 	var kind: String
 	var locked := false
+	var upgraded := false
 
 	func _draw() -> void:
-		var image := Art.texture("towers", kind)
+		var image := Art.texture("tower_cards", kind + ("_upgraded" if upgraded else ""))
 		if image:
 			var ink := Color("#554c42a8") if locked else Color.WHITE
-			draw_texture_rect(image, Rect2(-30, -30, 60, 60), false, ink)
+			draw_circle(Vector2.ZERO, 26, Color("#e1a449") if upgraded else Color("#ae865a"), true, -1, true)
+			draw_circle(Vector2.ZERO, 24.5, Color("#e4dfb7") if not locked else Color("#bfb9a7"), true, -1, true)
+			draw_texture_rect(image, Rect2(-25, -25, 50, 50), false, ink)
 		else:
 			Art.monkey(self, kind, Vector2.ZERO)
 
 var battle: Battle
 var cards: Dictionary = {}
 var prices: Dictionary = {}
+var portraits: Dictionary[String, Portrait] = {}
 var upgrade_button: Button
 var sell_button: Button
 var action: Button
@@ -109,6 +113,7 @@ func _add_card(index: int) -> void:
 	var portrait := Portrait.new()
 	portrait.position = Vector2(53, 30)
 	portrait.kind = kind
+	portraits[kind] = portrait
 	portrait.locked = battle.level_id < Data.MONKEYS[kind].level
 	card.add_child(portrait)
 	_center_label(card, Data.MONKEYS[kind].name, 55, 17)
@@ -131,6 +136,12 @@ func refresh(kind: String, index: int) -> void:
 	var full := battle.tower_limit_reached()
 	for key: String in cards:
 		var card: Button = cards[key]
+		var portrait := portraits[key]
+		var selected: Dictionary = battle.towers.get(index, {})
+		var upper: bool = selected.get("kind") == key and selected.get("upgraded", false)
+		if portrait.upgraded != upper:
+			portrait.upgraded = upper
+			portrait.queue_redraw()
 		var label: Label = prices[key]
 		var unlock: int = Data.MONKEYS[key].level
 		var locked := battle.level_id < unlock
