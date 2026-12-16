@@ -2,10 +2,10 @@ extends Control
 
 const Style := preload("res://scripts/ui/orchard_style.gd")
 const BattleScreen := preload("res://scripts/ui/battle_screen.gd")
-const Data := preload("res://data/campaign.gd")
+const Slots := preload("res://scripts/save/save_slots.gd")
 const Save := preload("res://scripts/save/campaign_save.gd")
 const Island := preload("res://scripts/ui/campaign_island.gd")
-const Preview := preload("res://scripts/ui/campaign_preview.gd")
+const Title := preload("res://scripts/ui/title_screen.gd")
 const DailyPage := preload("res://scripts/ui/daily_page.gd")
 const DailyConfig := preload("res://scripts/services/daily_config.gd")
 const DailyScores := preload("res://scripts/save/daily_scores.gd")
@@ -19,11 +19,16 @@ const Rules := preload("res://data/rule_challenges.gd")
 const RulePage := preload("res://scripts/ui/rule_page.gd")
 const RuleScores := preload("res://scripts/save/rule_scores.gd")
 
-var save := Save.new()
-var daily_scores := DailyScores.new()
-var rule_scores := RuleScores.new()
+var slots := Slots.new()
+var save: Save
+var daily_scores: DailyScores
+var rule_scores: RuleScores
 var current: Control
 @onready var mix := get_node("/root/AudioManager") as Mix
+
+
+func _init() -> void:
+	_read_slot()
 
 
 func _ready() -> void:
@@ -42,22 +47,26 @@ func _show(page: Control) -> void:
 	add_child(current)
 
 
-func _background(page: Control, offset: float) -> void:
-	Style.box(page, Rect2(0, 0, 1280, 720), Color("#416e61"))
-	var island := Island.new()
-	island.position.y = offset
-	page.add_child(island)
-
-
 func _title_screen() -> void:
-	var page := Menu.new()
-	page.title_only = true
-	page.enter_requested.connect(_home)
+	var page := Title.new()
+	page.slots = slots
+	page.save = save
+	page.resume_requested.connect(_home)
+	page.game_selected.connect(func() -> void:
+		_read_slot()
+		_home())
 	_show(page)
+
+
+func _read_slot() -> void:
+	save = Save.new(slots.path(Save.PATH))
+	daily_scores = DailyScores.new(slots.path(DailyScores.PATH))
+	rule_scores = RuleScores.new(slots.path(RuleScores.PATH))
 
 
 func _home() -> void:
 	var page := Menu.new()
+	page.slot_name = slots.names.get(slots.active, "")
 	page.save = save
 	page.appearance = rule_scores.appearance(save.appearance)
 	page.title_requested.connect(_title_screen)
@@ -146,46 +155,12 @@ func _start_daily(schedule: Dictionary) -> void:
 
 
 func _level_select() -> void:
-	var page := Control.new()
+	var page := Island.new()
+	page.save = save
+	page.appearance = rule_scores.appearance(save.appearance)
+	page.back_requested.connect(_home)
+	page.play_requested.connect(_start)
 	_show(page)
-	_background(page, 112)
-	Style.label(page, "竹林溪谷战役", Vector2(61, 34), 51)
-	Style.button(page, "返回主菜单", Rect2(1038, 43, 176, 55)).pressed.connect(_home)
-	for i in Data.LEVELS.size():
-		_level_card(page, i)
-	if not save.pending.is_empty():
-		var id: int = save.pending.level
-		var summary := "继续  %s · 第 %d 波" % [Data.LEVELS[id - 1].name, int(save.pending.wave) + 1]
-		Style.button(page, summary, Rect2(64, 636, 361, 59), "green") \
-			.pressed.connect(func() -> void: _start(id, save.pending))
-	if save.complete:
-		Style.label(page, "战役已通关  ·  末关最佳 %d 串" % save.final_best, Vector2(835, 653), 21)
-
-
-func _level_card(page: Control, index: int) -> void:
-	var info: Dictionary = Data.LEVELS[index]
-	var unlocked := index <= save.best
-	var at: Vector2 = Island.POSITIONS[index] + Vector2(0, 112)
-	var pin := Style.button(page, str(index + 1), Rect2(at - Vector2(27, 27), Vector2(54, 54)),
-		"green" if unlocked else "")
-	pin.pressed.connect(func() -> void:
-		Preview.show_in(page, index + 1, unlocked, _start.bind(index + 1, {}),
-			save.warehouse_tier, rule_scores.appearance(save.appearance)))
-	var label := Style.label(page, info.name,
-		at + Vector2(-112, 34), 21)
-	label.size.x = 224
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	Style.outline(label)
-	var earned := save.stars(index + 1)
-	Style.box(page, Rect2(at + Vector2(-62, 63), Vector2(124, 26)), Color("#263b30ed"), 8)
-	var stars := Style.label(page, "★".repeat(earned) + "☆".repeat(3 - earned) + "  %d/3" % earned,
-		at + Vector2(-89, 63), 18)
-	stars.name = "Level%dStars" % (index + 1)
-	stars.size.x = 178
-	stars.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	stars.add_theme_color_override("font_color", Color("#ffe090") if unlocked else Color("#cdd0b4"))
-	stars.add_theme_color_override("font_outline_color", Color("#2a3023"))
-	stars.add_theme_constant_override("outline_size", 4)
 
 
 func _start(id: int, snapshot: Dictionary) -> void:

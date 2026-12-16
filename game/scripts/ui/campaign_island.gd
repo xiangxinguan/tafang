@@ -1,67 +1,92 @@
-extends Node2D
+extends Control
 
+signal back_requested
+signal play_requested(level: int, snapshot: Dictionary)
+
+const Data := preload("res://data/campaign.gd")
+const Save := preload("res://scripts/save/campaign_save.gd")
+const Style := preload("res://scripts/ui/orchard_style.gd")
+const Pin := preload("res://scripts/ui/campaign_pin.gd")
+const Preview := preload("res://scripts/ui/campaign_preview.gd")
+const Air := preload("res://scripts/ui/garden_air.gd")
+const VALLEY := preload("res://assets/landscape/campaign_valley.png")
+const JADE := Color("#10382fed")
+const RIM := Color("#e5bc72")
 const POSITIONS := [
-	Vector2(218, 193), Vector2(524, 162), Vector2(866, 206),
-	Vector2(1021, 326), Vector2(652, 325), Vector2(317, 343),
+	Vector2(242, 201), Vector2(609, 236), Vector2(999, 202),
+	Vector2(1098, 481), Vector2(659, 442), Vector2(285, 490),
 ]
+const BENDS := [
+	[Vector2(354, 182), Vector2(422, 312)],
+	[Vector2(790, 172), Vector2(839, 276)],
+	[Vector2(1172, 205), Vector2(1246, 374)],
+	[Vector2(960, 478), Vector2(910, 335)],
+	[Vector2(549, 405), Vector2(447, 531)],
+]
+
+var save: Save
+var appearance: Dictionary
+
+
+func _ready() -> void:
+	add_child(Air.new())
+	var target := int(save.pending.get("level", save.best + 1))
+	for i in Data.LEVELS.size():
+		var pin := Pin.new()
+		add_child(pin)
+		pin.setup(i + 1, Data.LEVELS[i].name, POSITIONS[i], i <= save.best, i + 1 == target, save.stars(i + 1))
+		pin.pressed.connect(_preview.bind(i + 1))
+	_header()
+	_progress(target)
+
+
+func _header() -> void:
+	var plaque := Style.box(self, Rect2(32, 24, 332, 78), JADE, 20, RIM, 5)
+	var title := Style.label(plaque, "竹林溪谷战役", Vector2(0, 9), 39)
+	title.size.x = plaque.size.x
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_color_override("font_outline_color", Color("#103020"))
+	title.add_theme_constant_override("outline_size", 4)
+	for x in [24, 308]:
+		var diamond := Style.box(plaque, Rect2(x - 5, 34, 10, 10), RIM)
+		diamond.pivot_offset = Vector2(5, 5)
+		diamond.rotation = PI * .25
+	Style.button(self, "返回主菜单", Rect2(1074, 25, 174, 56)).pressed.connect(back_requested.emit)
+
+
+func _progress(target: int) -> void:
+	var total := Data.LEVELS.size()
+	var width := 576 if save.complete else 324
+	var bar := Style.box(self, Rect2(34, 638, width, 58), JADE, 17, RIM, 4)
+	Style.label(bar, "通关  %d / %d" % [save.best, total], Vector2(27, 11), 22)
+	Style.box(bar, Rect2(161, 15, 2, 28), Color("#d6bc7866"))
+	Style.label(bar, "★  %d / %d" % [save.total_stars(), total * 3], Vector2(184, 10), 23, Style.GOLD)
+	if save.complete:
+		Style.label(bar, "战役已通关 · 末关最佳 %d 串" % save.final_best, Vector2(318, 15), 18)
+	if not save.pending.is_empty():
+		var summary := "继续  %s · 第 %d 波" % [Data.LEVELS[target - 1].name, save.pending.wave + 1]
+		var resume := Style.button(self, summary, Rect2(885, 628, 359, 66), "green")
+		resume.pressed.connect(play_requested.emit.bind(target, save.pending))
+	elif not save.complete:
+		var go := Style.button(self, "前往  %s" % Data.LEVELS[target - 1].name, Rect2(975, 628, 269, 66), "green")
+		go.pressed.connect(_preview.bind(target))
+
+
+func _preview(id: int) -> void:
+	Preview.show_in(self, id, id <= save.best + 1, play_requested.emit.bind(id, {}), save.warehouse_tier, appearance)
 
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, 1280, 540), Color("#53938b"))
-	for i in 63:
-		var at := Vector2(20 + (i * 137) % 1240, 13 + (i * 79) % 500)
-		draw_line(at, at + Vector2(11 + i % 21, -2), Color("#96d2ad6b"), 2, true)
-	var island := PackedVector2Array([
-		Vector2(93, 191), Vector2(188, 99), Vector2(352, 77), Vector2(489, 135),
-		Vector2(681, 101), Vector2(798, 149), Vector2(978, 116), Vector2(1113, 175),
-		Vector2(1191, 281), Vector2(1143, 353), Vector2(1028, 422), Vector2(861, 421),
-		Vector2(740, 367), Vector2(577, 411), Vector2(467, 371), Vector2(328, 438),
-		Vector2(160, 382), Vector2(79, 286),
-	])
-	var shadow := island.duplicate()
-	for i in shadow.size():
-		shadow[i] += Vector2(0, 12)
-	draw_colored_polygon(shadow, Color("#487744"))
-	draw_colored_polygon(island, Color("#a4be67"))
-	var rim := island.duplicate()
-	rim.append(rim[0])
-	draw_polyline(rim, Color("#dfca85"), 6, true)
-	_ravine()
-	for at in [Vector2(196, 184), Vector2(357, 211), Vector2(474, 277), Vector2(719, 196),
-			Vector2(889, 185), Vector2(1064, 255), Vector2(1123, 308), Vector2(319, 365),
-			Vector2(798, 312), Vector2(640, 342), Vector2(120, 260)]:
-		_grove(at)
-	for i in POSITIONS.size() - 1:
-		var a: Vector2 = POSITIONS[i]
-		var b: Vector2 = POSITIONS[i + 1]
-		var dashes := int(a.distance_to(b) / 17.0)
-		for dot in range(2, dashes - 1):
-			var t := float(dot) / dashes
-			var bend := 27.0 if i % 2 == 0 else -24.0
-			var at := a.lerp(b, t) + Vector2(0, sin(t * PI) * bend)
-			var edge := at + a.direction_to(b) * 8
-			draw_line(at + Vector2(0, 3), edge + Vector2(0, 3), Color("#4e6455"), 5, true)
-			draw_line(at, edge, Color("#fffbec"), 4, true)
-	for at: Vector2 in POSITIONS:
-		draw_circle(at + Vector2(0, 7), 37, Color("#526652"), true, -1, true)
-		draw_circle(at, 36, Color("#a5a594"), true, -1, true)
-		draw_arc(at, 34, PI, TAU, 24, Color("#e3d9ae"), 4, true)
-
-
-func _ravine() -> void:
-	var water := PackedVector2Array([Vector2(1144, 233), Vector2(999, 213), Vector2(941, 277),
-		Vector2(804, 282), Vector2(750, 348), Vector2(652, 367), Vector2(560, 347)])
-	draw_polyline(water, Color("#5d774a"), 34, true)
-	draw_polyline(water, Color("#73babe"), 23, true)
-	draw_polyline(water, Color("#9ed3c1"), 7, true)
-	draw_circle(water[0], 11, Color("#73babe"), true, -1, true)
-	draw_circle(water[-1], 13, Color("#73babe"), true, -1, true)
-
-
-func _grove(at: Vector2) -> void:
-	for i in 4:
-		var base := at + Vector2(i * 12, absf(i - 1) * 6)
-		draw_circle(base + Vector2(2, 5), 24, Color("#719958"), true, -1, true)
-		draw_circle(base, 21, Color("#527c48"), true, -1, true)
-		draw_circle(base + Vector2(-4, -7), 13, Color("#76a351"), true, -1, true)
-		draw_line(base + Vector2(-1, 8), base + Vector2(6, -24), Color("#c9ca70"), 3, true)
+	draw_texture_rect(VALLEY, Rect2(0, 0, 1280, 720), false)
+	for i in BENDS.size():
+		var from: Vector2 = POSITIONS[i]
+		var to: Vector2 = POSITIONS[i + 1]
+		var curve := Curve2D.new()
+		curve.add_point(from, Vector2.ZERO, BENDS[i][0] - from)
+		curve.add_point(to, BENDS[i][1] - to)
+		var length := curve.get_baked_length()
+		var steps := roundi(length / 19)
+		for part in range(1, steps):
+			var at := curve.sample_baked(length * part / steps)
+			draw_circle(at + Vector2.DOWN, 5.9, Color("#442d18bb"), true, -1, true)
+			draw_circle(at, 4.1, Color("#ffe073") if i < save.best else Color("#fff5d6"), true, -1, true)

@@ -2,7 +2,6 @@ extends SceneTree
 
 const Battle := preload("res://scripts/battle/orchard_battle.gd")
 const Campaign := preload("res://data/campaign.gd")
-const Save := preload("res://scripts/save/campaign_save.gd")
 const Ground := preload("res://data/build_ground.gd")
 const Main := preload("res://scenes/main.tscn")
 const DEFENSE_SPOTS := [
@@ -10,10 +9,6 @@ const DEFENSE_SPOTS := [
 	[Vector2(484,181), Vector2(484,245), Vector2(548,181), Vector2(740,309), Vector2(676,309), Vector2(804,245)],
 	[Vector2(484,309), Vector2(100,245), Vector2(548,245), Vector2(548,309), Vector2(356,437), Vector2(100,181)],
 ]
-
-class TestSave extends Save:
-	func _write() -> void:
-		pass
 
 var failures := 0
 var checks := 0
@@ -58,14 +53,14 @@ func click(point: Vector2) -> void:
 
 func test_input() -> void:
 	var app = Main.instantiate()
-	app.save = TestSave.new()
-	app.save.best = 0
-	app.save.pending.clear()
+	app.slots = app.Slots.new("user://free-build-%d" % Time.get_ticks_usec())
 	root.add_child(app)
 	await process_frame
+	check(button(app.current, "新游戏") != null and button(app.current, "读取存档") != null,
+		"title offers new game and load")
+	click(button(app.current, "新游戏").get_global_rect().get_center())
 	var launch := button(app.current, "开始游戏")
-	check(launch != null and app.current.find_children("*", "Button", true, false).size() == 1,
-		"title page has exactly one action")
+	check(launch != null, "new game confirmation")
 	if launch == null:
 		app.free()
 		return
@@ -76,9 +71,9 @@ func test_input() -> void:
 		and button(app.current, "蕉园金币  %d" % app.save.wallet.balance) != null,
 		"main menu has independent gold and check-in actions")
 	click(button(app.current, "返回开始页").get_global_rect().get_center())
-	check(button(app.current, "开始游戏") != null and button(app.current, "开始战役") == null,
+	check(button(app.current, "继续游戏") != null and button(app.current, "开始战役") == null,
 		"back from the main menu restores the title")
-	click(button(app.current, "开始游戏").get_global_rect().get_center())
+	click(button(app.current, "继续游戏").get_global_rect().get_center())
 	click(button(app.current, "开始战役").get_global_rect().get_center())
 	var first := button(app.current, "1")
 	check(first != null, "home to campaign via pointer")

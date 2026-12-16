@@ -1,6 +1,5 @@
 extends Control
 
-signal enter_requested
 signal title_requested
 signal campaign_requested
 signal continue_requested
@@ -26,38 +25,19 @@ const Air := preload("res://scripts/ui/garden_air.gd")
 const SCREEN := Rect2(0, 0, 1280, 720)
 const PALE := Color("#d8e6cb")
 
-var title_only := false
+var slot_name: String
 var save: Save
 var appearance: Dictionary = {}
 
 
 func _ready() -> void:
-	if title_only:
-		_title()
-	else:
-		_hub()
-
-
-func _title() -> void:
-	Air.background(self)
-	var title := Style.label(self, "猴子塔防", Vector2(0, 207), 108, Color("#fff1b5"))
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.size.x = 1280
-	title.add_theme_color_override("font_outline_color", Color("#164e3d"))
-	title.add_theme_constant_override("outline_size", 18)
-	title.add_theme_color_override("font_shadow_color", Color("#103526a0"))
-	title.add_theme_constant_override("shadow_offset_y", 10)
-	title.add_theme_constant_override("shadow_outline_size", 14)
-	var start := Style.button(self, "开始游戏", Rect2(485, 400, 310, 74), "green")
-	start.add_theme_font_size_override("font_size", 31)
-	start.pressed.connect(enter_requested.emit)
-
-
-func _hub() -> void:
 	Air.background(self, Color("#12373338"))
 	Style.box(self, Rect2(52, 29, 1176, 74), Color("#243d30"), 15, Color("#52694c"), 5)
 	_image(self, ICON, Rect2(66, 39, 54, 54))
 	Style.label(self, "猴子塔防", Vector2(136, 42), 32)
+	var profile := Style.label(self, slot_name, Vector2(303, 53), 18, Style.GOLD)
+	profile.size.x = 206
+	profile.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var coins := Style.button(self, "", Rect2(522, 40, 210, 52), "blue")
 	var refresh := func() -> void: coins.text = "蕉园金币  %d" % save.wallet.balance
 	coins.pressed.connect(func() -> void: Wallet.show_in(self, save))

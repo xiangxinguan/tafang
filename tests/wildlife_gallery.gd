@@ -2,7 +2,6 @@ extends SceneTree
 
 const Main := preload("res://scenes/main.tscn")
 const Page := preload("res://scripts/ui/wildlife_gallery.gd")
-const Save := preload("res://scripts/save/campaign_save.gd")
 const Data := preload("res://data/campaign.gd")
 var checks := 0
 var failures := 0
@@ -67,10 +66,11 @@ func shown(page: Page, kind: String) -> void:
 
 func run() -> void:
 	app = Main.instantiate()
-	app.save = Save.new("user://wildlife-%d.cfg" % Time.get_ticks_usec())
+	app.slots = app.Slots.new("user://wildlife-%d" % Time.get_ticks_usec())
 	root.add_child(app)
 	await process_frame
-	check(app.current.find_children("*", "Button", true, false).size() == 1, "title only")
+	check(app.current.find_children("*", "Button", true, false).size() == 2, "new profile title")
+	choose("新游戏")
 	choose("开始游戏")
 	await capture("home")
 	choose("怪物图鉴")

@@ -51,12 +51,13 @@ func find(page: Node, label: String) -> Button:
 
 
 func run() -> void:
-	var path := "user://gallery-test-%d.cfg" % Time.get_ticks_usec()
 	var app := Main.instantiate()
-	app.save = Save.new(path)
+	app.slots = app.Slots.new("user://gallery-test-%d" % Time.get_ticks_usec())
 	root.add_child(app)
 	await process_frame
+	press(find(app.current, "新游戏"))
 	press(find(app.current, "开始游戏"))
+	var path: String = app.slots.path(Save.PATH)
 	press(find(app.current, "猴塔图鉴"))
 	var page := app.current as Gallery
 	check(page != null, "menu opens gallery")

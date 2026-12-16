@@ -1,5 +1,13 @@
 # 六关地图素材
 
+## 竹林溪谷战役选关图
+
+内置 ImageGen 生成的 [战役底图](campaign_valley.png) 仅用于选关。路线、关名、锁、星级和续玩标记由 Godot 按存档绘制。
+
+**战役底图生成提示词**
+
+Original full-bleed environment background artwork for a beautifully art-directed premium mobile fantasy tower defense game's illustrated overworld in a Chinese bamboo valley. Very wide landscape 16:9 aspect ratio. Birds-eye, steep elevated 3/4 aerial map perspective, no sky. Enchanting lush sunlit jade and mint bamboo groves, rounded stone peaks, bright cyan river meandering from a luminous cascade near upper middle through the right of the scene to bottom middle, tiny water ripples, apricot light shafting from top left, glowing specks, mist, rich blue teal shadows, luminous lime moss and honey green clearings. Strong graphic shape design with a handcrafted dimensional painterly stylized feel, crisp silhouettes, saturated color, soft ambient occlusion. Widescreen seamless single connected landmass all the way to edges. A sequence of six scenic places with gentle grassy open spaces at each, allow room for game UI to be added later. Upper LEFT little bamboo path with bamboo fence; TOP center pool below a waterfall; TOP RIGHT a distinct ornate old stone Chinese mountain gateway among bamboo; lower RIGHT an arched red wooden footbridge over the winding crystal turquoise creek; bottom center a misty marsh with lotus blossoms, lily pads and reeds; lower LEFT a lovely small traditional timber banana storehouse with golden thatched roofs, baskets of bananas and glowing red paper lanterns. Frame the outer corners with dense dark jade bamboo leaves. Harmonious coherent world, varied large and small details, broad quiet grass areas, playful scale like a miniature model. Pure illustration only. NO writing, no labels, no text or numbers, no map pins, no icons, no circular platforms, no dotted paths, no symbols, no borders, no user interface, no characters, no logos.
+
 ## 竹林远景与环境动效
 
 内置 ImageGen 生成的 [竹林远景](bamboo_valley.png) 用于启动页、主菜单、3D 图鉴和战场外框。`garden_air.gd` 在运行时绘制飘叶、光点和水纹。`daylight.gdshader` 在已烘焙的关卡底图上补光。离线烘焙保留原色，自定义路线在运行时通过地形着色器补光。
