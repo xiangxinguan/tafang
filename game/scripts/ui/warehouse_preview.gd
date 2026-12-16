@@ -7,7 +7,7 @@ const Style := preload("res://scripts/ui/orchard_style.gd")
 const Studio := preload("res://scripts/ui/cast_studio.gd")
 const Accessory := preload("res://scripts/ui/monkey_accessory.gd")
 const Data := preload("res://data/campaign.gd")
-const DISPLAY_SCALE := 2.45
+const DISPLAY_SCALE := [3.08, 2.81, 2.45]
 
 var tier := 0
 var barn: WarehouseView
@@ -22,6 +22,7 @@ var _trial: Tween
 var _monkey_stage: SubViewport
 var _monkey_picture: TextureRect
 var _monkey: Node3D
+var _camera: Camera3D
 
 
 func _ready() -> void:
@@ -54,8 +55,6 @@ func _ready() -> void:
 	view.add_child(light)
 	barn = Scene.instantiate() as WarehouseView
 	barn.tier = tier
-	barn.position = Vector2(size.x * .5, size.y - 17 - WarehouseView.GROUND_Y * DISPLAY_SCALE)
-	barn.scale = Vector2.ONE * DISPLAY_SCALE
 	view.add_child(barn)
 	_title = Style.label(self, "", Vector2(17, 15), 27)
 	Style.outline(_title)
@@ -78,46 +77,57 @@ func set_night(value: bool) -> void:
 
 func show_warehouse(title: String, animate := false) -> void:
 	_title.text = title
+	var factor: float = DISPLAY_SCALE[barn.tier]
+	barn.position = Vector2(size.x * .5, size.y - 17 - WarehouseView.GROUND_Y * factor)
+	if _reveal:
+		_reveal.kill()
+	barn.scale = Vector2.ONE * factor
+	barn.modulate.a = 1.0
 	barn.show()
 	if _monkey_picture:
 		_monkey_picture.hide()
 		_monkey_stage.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if not animate:
 		return
-	if _reveal:
-		_reveal.kill()
-	barn.scale = Vector2.ONE * (DISPLAY_SCALE * .955)
+	barn.scale = Vector2.ONE * (factor * .955)
 	barn.modulate.a = .84
 	_reveal = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_reveal.tween_property(barn, "scale", Vector2.ONE * DISPLAY_SCALE, .26)
+	_reveal.tween_property(barn, "scale", Vector2.ONE * factor, .26)
 	_reveal.tween_property(barn, "modulate:a", 1.0, .23)
 
 
-func show_monkey(kind: StringName, item: StringName, tone := 0) -> void:
+func show_monkey(kind: StringName, item: StringName, tone := 0) -> Mesh:
 	if not _monkey_stage:
 		_monkey_stage = SubViewport.new()
-		_monkey_stage.size = Vector2i(320, 320)
+		_monkey_stage.size = Vector2i(480, 480)
 		_monkey_picture = TextureRect.new()
 		_monkey_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_monkey_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_monkey_picture.position = Vector2(size.x * .5 - 116, 35)
-		_monkey_picture.size = Vector2(232, 232)
+		_monkey_picture.position = Vector2(size.x * .5 - 136, 0)
+		_monkey_picture.size = Vector2(272, 272)
 		add_child(_monkey_picture)
 		_monkey_picture.add_child(_monkey_stage)
-		Studio.camera_for(_monkey_stage, 3.65, PI / 7.0)
+		_camera = Studio.camera_for(_monkey_stage, 2.95, .10, true)
 		_monkey_picture.texture = _monkey_stage.get_texture()
 	if _monkey:
 		_monkey.free()
 	_monkey = Studio.figure(String(kind), false, tone)
 	_monkey_stage.add_child(_monkey)
-	_monkey.position = Vector3(0, -.87, 0)
-	_monkey.rotation.y = -.42
+	_monkey.position = Vector3(0, -1.10, 0)
+	_monkey.rotation.y = .24 if kind == &"dart" or kind == &"king" else -.24
+	_camera.size = 2.95
+	var mesh: Mesh
 	if item != &"":
 		Accessory.attach(_monkey, item)
+		var gear := _monkey.get_node("OrchardAccessory") as MeshInstance3D
+		mesh = gear.mesh
+		_monkey.position.y = -clampf(gear.position.y, 1.55, 1.87)
+		_camera.size = 1.86
 	barn.hide()
 	_monkey_picture.show()
 	_title.text = Data.MONKEYS[kind].name
 	_monkey_stage.render_target_update_mode = SubViewport.UPDATE_ONCE
+	return mesh
 
 
 func demonstrate(key: StringName, title: String) -> void:

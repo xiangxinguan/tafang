@@ -7,12 +7,14 @@ const Cosmetics := preload("res://data/orchard_cosmetics.gd")
 const Rules := preload("res://data/rule_challenges.gd")
 const Save := preload("res://scripts/save/campaign_save.gd")
 const Scores := preload("res://scripts/save/rule_scores.gd")
+const Detail := preload("res://scripts/ui/ornament_detail.gd")
 const Preview := preload("res://scripts/ui/warehouse_preview.gd")
 const Prep := preload("res://data/orchard_prep.gd")
 
 var save: Save
 var rules: Scores
 var preview: Preview
+var _detail := Detail.new()
 var _slots := Control.new()
 var _heading: Label
 var _choices := OptionButton.new()
@@ -28,6 +30,9 @@ var _monkeys := false
 func _ready() -> void:
 	_slots.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_slots)
+	_detail.position = Vector2(334, 214)
+	_detail.size = Vector2(242, 87)
+	add_child(_detail)
 	_heading = Style.label(self, "", Vector2(24, 14), 20, Style.INK)
 	_choices.name = "CosmeticChoices"
 	_choices.position = Vector2(24, 149)
@@ -35,7 +40,10 @@ func _ready() -> void:
 	_choices.add_theme_font_size_override("font_size", 22)
 	for state in ["normal", "hover", "pressed"]:
 		var fill := Color("#e8d5ac") if state == "normal" else Color("#ffedc7")
-		_choices.add_theme_stylebox_override(state, Style.surface(fill, 9, Style.WOOD, 0))
+		var skin := Style.surface(fill, 9, Style.WOOD, 0)
+		skin.content_margin_left = 14
+		skin.content_margin_right = 14
+		_choices.add_theme_stylebox_override(state, skin)
 	for key in ["font_color", "font_hover_color", "font_pressed_color"]:
 		_choices.add_theme_color_override(key, Style.INK)
 	_choices.item_selected.connect(func(_index: int) -> void: _describe(true))
@@ -147,8 +155,9 @@ func _describe(animate: bool) -> void:
 	_bundle.disabled = bundle > save.wallet.balance
 	_moon.disabled = not save.owns(&"campaign_badge")
 	if _monkeys:
-		preview.show_monkey(_slot, item, Cosmetics.tone(look, _slot))
+		_detail.display_mesh(preview.show_monkey(_slot, item, Cosmetics.tone(look, _slot)))
 	else:
+		_detail.display_trim(_slot, item)
 		look[_slot] = item
 		preview.barn.appearance = look
 		preview.show_warehouse(Prep.WAREHOUSES[save.warehouse_tier], animate)

@@ -3,9 +3,9 @@ extends Node2D
 const ATLAS := preload("res://assets/landscape/warehouse_atlas.png")
 const SPRITES := [Rect2(28, 238, 616, 455), Rect2(656, 140, 676, 553), Rect2(1358, 10, 727, 683)]
 const WIDTHS := [90.0, 98.0, 104.0]
-const ROOFLINES := [0.54, 0.53, 0.59]
-const ROOF_TINTS := {&"leaf_roof": Color("#a7df75"), &"moon_roof": Color("#a3b4ff"),
-	&"moss_roof": Color("#72d6a0"), &"copper_roof": Color("#ff9571"), &"frost_roof": Color("#9ae8ff")}
+const TILE_BANDS := [Vector2(267, 465), Vector2(226, 407), Vector2(125, 388)]
+const ROOF_TINTS := {&"leaf_roof": Color("#94b93d"), &"moon_roof": Color("#4661b7"),
+	&"moss_roof": Color("#438465"), &"copper_roof": Color("#cd5928"), &"frost_roof": Color("#7ac6ec")}
 const GROUND_Y := 25.0
 const EDGE := Color("#3b281f")
 const GOLD := Color("#ffcf69")
@@ -14,7 +14,8 @@ const Piece := preload("res://scripts/ui/warehouse_piece.gd")
 var tier := 0:
 	set(value):
 		tier = value
-		queue_redraw()
+		if is_node_ready():
+			_refresh_parts()
 var appearance: Dictionary = {}:
 	set(value):
 		appearance = value
@@ -25,6 +26,7 @@ var module: StringName = &"":
 		if module != value:
 			module = value
 			queue_redraw()
+var _glaze := ShaderMaterial.new()
 var _flash := 0.0:
 	set(value):
 		_flash = value
@@ -33,13 +35,19 @@ var _animation: Tween
 
 
 func _ready() -> void:
+	_glaze.shader = preload("res://assets/landscape/warehouse_tiles.gdshader")
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_refresh_parts()
 
 
 func _refresh_parts() -> void:
+	var roof: StringName = appearance.get(&"roof", &"")
+	material = null if roof == &"" else _glaze
+	if roof != &"":
+		_glaze.set_shader_parameter("glaze", ROOF_TINTS[roof])
+		_glaze.set_shader_parameter("roof_band", TILE_BANDS[tier] / ATLAS.get_height())
 	for part: Piece in get_children():
-		part.item = appearance.get(part.slot, &"")
+		part.mount(tier, appearance)
 	queue_redraw()
 
 
@@ -82,17 +90,7 @@ func _structure() -> void:
 	var width: float = WIDTHS[tier]
 	var height := width * source.size.y / source.size.x
 	var destination := Rect2(-width * 0.5, GROUND_Y - height, width, height)
-	var roof: StringName = appearance.get(&"roof", &"")
-	if roof == &"":
-		draw_texture_rect_region(ATLAS, destination, source)
-		return
-	var ratio: float = ROOFLINES[tier]
-	var top := Rect2(destination.position, Vector2(width, height * ratio))
-	var top_source := Rect2(source.position, Vector2(source.size.x, source.size.y * ratio))
-	var tint: Color = ROOF_TINTS.get(roof, Color.WHITE)
-	draw_texture_rect_region(ATLAS, top, top_source, tint)
-	draw_texture_rect_region(ATLAS, Rect2(top.position.x, top.end.y, width, height - top.size.y),
-		Rect2(source.position.x, top_source.end.y, source.size.x, source.size.y - top_source.size.y))
+	draw_texture_rect_region(ATLAS, destination, source)
 
 
 func _box_latch() -> void:

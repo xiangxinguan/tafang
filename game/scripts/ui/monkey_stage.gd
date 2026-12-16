@@ -72,6 +72,9 @@ func _update_view() -> void:
 	if _action and kind == "king":
 		center.x += .80
 	var face: Vector3 = FACE[kind][int(upgraded)]
+	if _item in [&"king_plume", &"dart_feather", &"dart_knot"]:
+		face.y += .117 if kind == "king" else .184
+		span = lerpf(span, 3.61, smoothstep(2.0, 3.5, zoom))
 	center = center.lerp(face.rotated(Vector3.UP, yaw), smoothstep(1.7, 3.5, zoom))
 	camera.size = span / zoom
 	camera.look_at_from_position(center + Vector3(0, sin(pitch), cos(pitch)) * 18.0, center)

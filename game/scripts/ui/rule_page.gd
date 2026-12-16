@@ -48,16 +48,16 @@ func _card(key: StringName, y: int) -> void:
 
 	var reward := Style.box(card, Rect2(670, 13, 244, 125), Color("#e8d7b6"), 10)
 	var sample := Piece.new()
-	sample.position = Vector2(43, 61)
-	sample.scale = Vector2.ONE * 2.35
+	sample.position = Vector2(52, 61)
+	sample.scale = Vector2.ONE * 2.62
 	sample.slot = &"plaque"
 	sample.item = key
 	reward.add_child(sample)
-	Style.label(reward, "首次达成奖励", Vector2(78, 13), 18, Style.INK)
-	Style.label(reward, mode.reward, Vector2(78, 40), 24, Style.INK)
-	Style.label(reward, "额外 +%d 金币" % Wallet.CHALLENGE_FIRST, Vector2(78, 75), 18, Style.INK)
+	Style.label(reward, "首次达成奖励", Vector2(105, 13), 18, Style.INK)
+	Style.label(reward, mode.reward, Vector2(105, 40), 24, Style.INK)
+	Style.label(reward, "额外 +%d 金币" % Wallet.CHALLENGE_FIRST, Vector2(105, 75), 18, Style.INK)
 
 	var enter := Style.button(card, "开始挑战", Rect2(933, 47, 150, 56), "green")
 	enter.pressed.connect(play_requested.emit.bind(key))
 	if best.completed:
-		Style.label(reward, "门牌已解锁", Vector2(78, 101), 15, Color("#3d652f"))
+		Style.label(reward, "门牌已解锁", Vector2(105, 101), 15, Color("#3d652f"))
