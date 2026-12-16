@@ -122,8 +122,8 @@ func _verge(random: RandomNumberGenerator) -> void:
 		var direction := a.direction_to(b)
 		for step in range(40, int(a.distance_to(b)) - 34, 33):
 			var side := -1.0 if random.randf() < 0.5 else 1.0
-			var at := a + direction * step + direction.orthogonal() * side * random.randf_range(34, 44)
-			if Ground.AREA.grow(-17).has_point(at) and not Ground.near_line(at, Array(route), 33.0):
+			var at := a + direction * step + direction.orthogonal() * side * (Ground.ROAD_RADIUS + random.randf_range(2, 12))
+			if Ground.AREA.grow(-17).has_point(at) and not Ground.near_line(at, Array(route), Ground.ROAD_RADIUS + 1.0):
 				if level_id == 6 and step % 2 == 0:
 					_glow(at, 11)
 					draw_circle(at, 2.0, Color("#ffdf87"), true, -1, true)
@@ -154,7 +154,7 @@ func _water_plants(random: RandomNumberGenerator) -> void:
 		for i in 10:
 			var angle := i * TAU / 10.0 + random.randf_range(-0.13, 0.13)
 			var at: Vector2 = pond[0] + Vector2.from_angle(angle) * pond[1] * random.randf_range(0.67, 0.93)
-			if not Ground.near_line(at, Array(route), 36.0):
+			if not Ground.near_line(at, Array(route), Ground.ROAD_RADIUS + 4.0):
 				_lily(at, random.randf_range(4.0, 8.5), angle, i % 4 == 0)
 	elif level_id in [2, 4]:
 		var stream: Array = Ground.STREAM if level_id == 2 else Ground.RIVER
@@ -165,7 +165,7 @@ func _water_plants(random: RandomNumberGenerator) -> void:
 			var normal := a.direction_to(b).orthogonal()
 			for side in [-1, 1]:
 				var at: Vector2 = a.lerp(b, random.randf_range(0.17, 0.85)) + normal * offset * side
-				if Ground.AREA.grow(-15).has_point(at) and not Ground.near_line(at, Array(route), 41.0):
+				if Ground.AREA.grow(-15).has_point(at) and not Ground.near_line(at, Array(route), Ground.ROAD_RADIUS + 9.0):
 					_reeds(at, random)
 
 
@@ -211,7 +211,8 @@ func _bridges() -> void:
 
 func _bridge(at: Vector2, angle: float, width: float) -> void:
 	draw_set_transform(at, angle)
-	var deck := Rect2(-width * 0.5, -28, width, 56)
+	var radius := Ground.ROAD_RADIUS - 4.0
+	var deck := Rect2(-width * 0.5, -radius, width, 2 * radius)
 	draw_style_box(_deck_shadow(), deck.grow(3))
 	var planks := roundi(width / 8.4)
 	var step := width / planks
@@ -220,11 +221,11 @@ func _bridge(at: Vector2, angle: float, width: float) -> void:
 		var plank := Rect2(x, deck.position.y, step - 0.35, deck.size.y)
 		var pigment := Color("#bd9052").lerp(Color("#87633f"), fmod(i * 0.64, 1))
 		draw_rect(plank, pigment)
-		draw_line(plank.position + Vector2(1, 1), plank.position + Vector2(1, 55),
+		draw_line(plank.position + Vector2(1, 1), plank.position + Vector2(1, deck.size.y - 1),
 			pigment.lightened(0.33), 1, true)
-		draw_line(plank.position + Vector2(5, 9), plank.position + Vector2(4, 45),
+		draw_line(plank.position + Vector2(5, 9), plank.position + Vector2(4, deck.size.y - 11),
 			Color("#613e2b68"), 0.9, true)
-	for y in [-28.0, 28.0]:
+	for y: float in [-radius, radius]:
 		var start := Vector2(deck.position.x - 3, y)
 		var end := Vector2(deck.end.x + 3, y)
 		draw_line(start + Vector2(0, 2), end + Vector2(0, 2), Color("#2631259e"), 7, true)
@@ -261,6 +262,6 @@ func _glow(at: Vector2, radius: float) -> void:
 func _fireflies(random: RandomNumberGenerator) -> void:
 	for i in 22:
 		var at := Vector2(random.randf_range(26, 942), random.randf_range(23, 516))
-		if not Ground.near_line(at, Array(route), 36.0):
+		if not Ground.near_line(at, Array(route), Ground.ROAD_RADIUS + 4.0):
 			draw_circle(at, random.randf_range(3.1, 6.0), Color("#f7eb9233"), true, -1, true)
 			draw_circle(at, random.randf_range(0.8, 1.6), Color("#fff6b4b5"), true, -1, true)

@@ -4,6 +4,7 @@ render_mode unshaded;
 uniform sampler2D garden : source_color, filter_linear;
 uniform int level = 1;
 uniform float lift = 0.0;
+uniform float road_radius = 43.0;
 uniform vec2 route[64];
 uniform int route_count = 0;
 uniform vec2 stream[7];
@@ -155,7 +156,8 @@ vec3 water(vec2 p, vec3 background) {
 
 vec3 pathway(vec2 p, vec3 background) {
 	vec3 track = road_at(p);
-	float d = track.x;
+	// Expand the walking surface while keeping the curb stones at their original scale.
+	float d = max(0.0, track.x - (road_radius - 32.0));
 	float grain = noise(p * 0.43) - 0.5;
 	float edge = d + (noise(p * 0.12) - 0.5) * 5.0;
 	vec3 ground = background * (0.66 + smoothstep(28.0, 42.0, edge) * 0.34);
@@ -202,7 +204,7 @@ vec3 pathway(vec2 p, vec3 background) {
 			center = mix(center, background, moss * 0.72);
 		}
 	} else {
-		float rut = (abs(track.z) - 9.0) / 4.9;
+		float rut = (abs(track.z) - 14.0) / 4.9;
 		float tread = exp(-rut * rut);
 		center *= 1.0 - tread * 0.09 + step(0.88, hash(floor(p * 0.46))) * 0.09;
 	}

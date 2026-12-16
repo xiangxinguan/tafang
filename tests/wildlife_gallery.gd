@@ -57,7 +57,10 @@ func shown(page: Page, kind: String) -> void:
 	var actor := page.stage.figure
 	check(actor != null and actor.kind == kind, "loaded "+kind)
 	check(actor.rig.get_bone_count() >= 9 and actor.cargo != null, "rig "+kind)
-	check(actor.feet.size() == (6 if kind == "beetle" else 4), "feet "+kind)
+	for side in ["L","R"]:
+		for part in ["Foot","Knee","Thigh","Arm","Elbow","Palm"]:
+			check(actor.joints.has(part+side), part+side+" "+kind)
+		check(actor.joints.has("Claw"+side) == (kind == "beetle"), "extra arm "+kind)
 	check(actor.root.scene_file_path.ends_with("/gallery/"+kind+".glb"), "gallery detail "+kind)
 	check(not page.portrait.visible and not page.retry.visible, "placeholder removed")
 
@@ -80,6 +83,9 @@ func run() -> void:
 			await shown(page, key)
 		check(page.title.text == Data.ENEMIES[key].name, "name "+key)
 		check(page.debut.text.ends_with("第 %d 波" % [1,2,2,3,3,10][i]), "first wave "+key)
+		check(page.stats[0].text == str(Data.ENEMIES[key].hp), "base health "+key)
+		var final_hp: int = Data.campaign_stats(6, 9, key).hp
+		check(page.campaign_stats[0].text.ends_with(str(final_hp)), "campaign health "+key)
 		check(page.actions[4].visible == (i==5), "rush mode "+key)
 		await capture("book-"+key)
 		choose("自动旋转")
@@ -95,6 +101,21 @@ func run() -> void:
 			page.stage._process(.045)
 			check(page.stage.action == j and page.stage.figure.cargo.visible == (j == 2), "action "+str(j))
 			if j == 2:
+				var figure := page.stage.figure
+				page.stage._process(.18)
+				var lowered := figure.cargo.position
+				check(figure.cargo.scale.x > .45, "grab "+key)
+				page.stage._process(.42)
+				var palm := "PalmR" if key == "weasel" else "PalmL"
+				var hand := figure.rig.get_bone_global_pose(figure.joints[palm])
+				check(figure.cargo.position.is_equal_approx(hand.origin), "hold "+key)
+				check(figure.cargo.position.y > lowered.y + .08, "lift "+key)
+				page.stage._process(.6)
+				if key == "raccoon":
+					var pack := figure.rig.get_bone_global_pose(figure.joints.Basket)
+					var stored := pack.affine_inverse() * figure.cargo.position
+					check(stored.y > .25 and stored.z < 0, "loaded basket")
+				await capture("lift-"+key)
 				page.stage._orbit(Vector2(315,28))
 				await capture("carry-"+key)
 				page.stage.reset_view()

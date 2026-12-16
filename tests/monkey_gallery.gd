@@ -188,6 +188,6 @@ func check_cells() -> void:
 		for at: Vector2 in b.ground.cells:
 			legal = legal and Ground.square(at).size == Vector2(64, 64) and Ground.center(at) == at
 			legal = legal and Ground.AREA.encloses(Ground.square(at))
-			legal = legal and b.curve.get_closest_point(at).distance_to(at) >= 63.99
+			legal = legal and b.curve.get_closest_point(at).distance_to(at) >= Ground.ROAD_RADIUS + Ground.FOOTPRINT - .01
 		check(legal, "legal and aligned grid for map %d" % level)
 		b.free()

@@ -66,7 +66,7 @@ func final_wave(speed: int) -> void:
 	check(spawns.size() == 23 and spawns[-1] == "bear" and boss_ticks == [1056 / speed],
 		"bear is #23 at simulation second 17.6 (%dx)" % speed)
 	var boss: Animal = battle.animals.back()
-	check(boss.health == 60 and boss.stats.armor == 2 and boss.stats.carry == 5, "boss stats")
+	check(boss.health == 220 and boss.stats.hp == boss.health and boss.stats.armor == 2 and boss.stats.carry == 5, "boss stats")
 	print("%dx: bear spawned at frame %d, wave time 17.6 s, slot #%d" % [speed, tick[0], spawns.size()])
 	battle.free()
 

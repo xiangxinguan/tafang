@@ -27,6 +27,7 @@ var title: Label
 var debut: Label
 var tips: Label
 var stats: Array[Label] = []
+var campaign_stats: Array[Label] = []
 
 
 func _ready() -> void:
@@ -80,7 +81,7 @@ func _viewer() -> void:
 	spin.pressed.connect(func() -> void: stage.set_spinning(not stage.rotating))
 	stage.rotation_changed.connect(func(on: bool) -> void: spin.text = "停止旋转" if on else "自动旋转")
 	Style.button(self, "复位", Rect2(890, 30, 121, 48), "blue").pressed.connect(stage.reset_view)
-	for key: String in ["待机", "奔跑", "带蕉", "受击", "规则挑战冲锋"]:
+	for key: String in ["待机", "奔跑", "拿香蕉", "受击", "规则挑战冲锋"]:
 		var button := Style.button(self, key, Rect2(0, 504, 130, 50))
 		button.add_theme_font_size_override("font_size", 18)
 		button.pressed.connect(_action.bind(actions.size()))
@@ -91,15 +92,16 @@ func _details() -> void:
 	var panel := Style.box(self, Rect2(802, 108, 446, 458), Color("#fff2d9fa"), 18, Color("#906031"), 6)
 	title = Style.label(panel, "", Vector2(26, 15), 34, FOREST)
 	debut = Style.label(panel, "", Vector2(27, 71), 19, Color("#81572f"))
+	Style.label(panel, "属性", Vector2(28, 103), 17, Color("#81572f"))
+	_value(panel, 103, 190, 74, "基础")
+	_value(panel, 103, 270, 146, "战役")
 	for i in 5:
-		var y := 113 + i * 41
+		var y := 132 + i * 37
 		Style.box(panel, Rect2(25, y - 4, 396, 2), Color("#dfc99e"))
-		var key: String = ["生命", "护甲", "空载速度", "带蕉速度", "携带上限"][i]
-		Style.label(panel, key, Vector2(28, y), 20, Style.INK)
-		var value := Style.label(panel, "", Vector2(185, y), 21, FOREST)
-		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		value.size.x = 231
-		stats.append(value)
+		var key: String = ["生命", "护甲", "空载（格/秒）", "带蕉（格/秒）", "携带上限（串）"][i]
+		Style.label(panel, key, Vector2(28, y), 19, Style.INK)
+		stats.append(_value(panel, y, 190, 74))
+		campaign_stats.append(_value(panel, y, 270, 146))
 	Style.box(panel, Rect2(20, 326, 406, 113), Color("#e3e7c6"), 12)
 	Style.label(panel, "应对建议", Vector2(33, 333), 19, FOREST)
 	tips = Style.label(panel, "", Vector2(33, 366), 18, Style.INK)
@@ -107,15 +109,41 @@ func _details() -> void:
 	tips.size.x = 380
 
 
+func _value(panel: Control, y: int, x: int, width: int, header := "") -> Label:
+	var ink := Color("#81572f") if header else FOREST
+	var label := Style.label(panel, header, Vector2(x, y), 17 if header else 19, ink)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label.size.x = width
+	return label
+
+
 func _choose(kind: String) -> void:
 	var data: Dictionary = Data.ENEMIES[kind]
 	title.text = data.name
-	debut.text = "首次出现　" + _first_seen(kind)
 	tips.text = TIPS[kind]
-	var values := [str(data.hp), str(data.armor), "%.1f 格／秒" % data.speed,
-		"%.1f 格／秒" % data.loaded, "%d 串香蕉" % data.carry]
-	for i in stats.size():
-		stats[i].text = values[i]
+	var fields := ["hp", "armor", "speed", "loaded", "carry"]
+	var minimum := {}
+	var maximum := {}
+	var index := Data.ANIMALS.find(kind)
+	for id in range(1, Data.LEVELS.size() + 1):
+		var level: Dictionary = Data.LEVELS[id - 1]
+		for wave in level.waves.size():
+			var counts: Array = level.waves[wave]
+			if index >= counts.size() or counts[index] == 0:
+				continue
+			var actual := Data.campaign_stats(id, wave, kind)
+			if minimum.is_empty():
+				debut.text = "首次出现　%s　第 %d 波" % [level.name, wave + 1]
+			for key: String in fields:
+				minimum[key] = minf(minimum.get(key, INF), actual[key])
+				maximum[key] = maxf(maximum.get(key, -INF), actual[key])
+	for i in fields.size():
+		var key: String = fields[i]
+		var fmt := "%.2f" if key in ["speed", "loaded"] else "%d"
+		stats[i].text = fmt % data[key]
+		var low := fmt % minimum[key]
+		var high := fmt % maximum[key]
+		campaign_stats[i].text = low if low == high else low + "–" + high
 	for button in roster:
 		_mark(button, button.name == kind)
 	portrait.texture = Preview.ANIMAL_PORTRAITS[kind]
@@ -126,16 +154,6 @@ func _choose(kind: String) -> void:
 		actions[i].position.x = 47 + (width + 10) * i
 		actions[i].size.x = width
 	_action(Stage.Action.IDLE)
-
-
-func _first_seen(kind: String) -> String:
-	var index := Data.ANIMALS.find(kind)
-	for level: Dictionary in Data.LEVELS:
-		for i in level.waves.size():
-			var counts: Array = level.waves[i]
-			if index < counts.size() and counts[index] > 0:
-				return "%s　第 %d 波" % [level.name, i + 1]
-	return ""
 
 
 func _action(index: int) -> void:

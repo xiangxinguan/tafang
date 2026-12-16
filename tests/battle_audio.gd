@@ -124,7 +124,7 @@ func group_attacks(board: Board) -> void:
 	order = pool._order
 	battle.fired.emit("king", Vector2(200, 200), attack, 2)
 	projectiles.advance(now + .80)
-	check(pool._order == order + 1, "one complete king swing for three targets")
+	check(pool._order == order + 1, "one launch sound per thrown staff")
 
 
 func density(pool: Pool) -> void:

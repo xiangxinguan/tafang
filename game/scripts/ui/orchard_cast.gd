@@ -16,9 +16,6 @@ const TOP_SCALE := {"dart":1.40, "coconut":1.43, "crossbow":1.39, "king":1.15, "
 class Figure:
 	var root := Node3D.new()
 	var map_position: Vector2
-	var feet: Array[Node3D] = []
-	var tail: Node3D
-	var cargo: Node3D
 	var weapon: Node3D
 	var motion: Motion
 	var heading := -.34
@@ -38,11 +35,6 @@ class Figure:
 		upgraded = improved
 		_model = Studio.figure(kind, upgraded, tone, detail)
 		root.add_child(_model)
-		feet.clear()
-		for n in _model.find_children("Foot*", "Node3D", true, false):
-			feet.append(n)
-		tail = _model.find_child("Tail", true, false)
-		cargo = _model.find_child("Cargo", true, false)
 		weapon = _model.find_child("Weapon", true, false)
 		if Studio.MONKEYS.has(kind):
 			motion = Motion.new(_model, kind, upgraded)
@@ -61,20 +53,12 @@ class Figure:
 				shot.staff_finish = prop.material_override
 				shot.actor_scale = root.scale.x
 			weapon.visible = time >= shot.duration
-		if shot.kind == "king" or not shot.in_flight:
+		if not shot.in_flight:
 			shot.grip = root.transform * motion.grip
 			shot.hand_basis = root.basis.orthonormalized()
 		if not active:
 			root.rotation = Vector3(0, heading, 0)
 		return active
-
-	func walk(phase: float) -> void:
-		var stride := sin(phase) * 0.43
-		for i in feet.size():
-			var sign_step := 1.0 if i % 4 in [0, 3] else -1.0
-			feet[i].rotation.x = stride * sign_step
-		if tail:
-			tail.rotation.y = sin(phase * 0.5) * 0.22
 
 var battle: Battle
 var fx: FX
@@ -84,8 +68,6 @@ var monkeys: Dictionary = {}
 var wildlife: Dictionary = {}
 var _redraw_stage := true
 var _had_projectiles := false
-# Keep the shipping mobile models until the on-device crowd trial.
-var _new_wildlife := OS.is_debug_build() or not OS.has_feature("mobile")
 
 
 func _ready() -> void:
@@ -97,6 +79,7 @@ func _ready() -> void:
 	texture = stage.get_texture()
 	get_window().size_changed.connect(_resize_stage)
 	_resize_stage()
+	fx.projectiles.locate = visual_position
 	battle.tower_sold.connect(_remove_monkey)
 	sync(0)
 
@@ -140,8 +123,8 @@ func sync(delta: float) -> void:
 	_redraw_stage = _redraw_stage or _had_projectiles or has_projectiles
 	_had_projectiles = has_projectiles
 	_sync_monkeys(delta)
-	fx.projectiles.sync(stage, ground, project, fx.clock)
 	_sync_wildlife()
+	fx.projectiles.sync(stage, ground, project, fx.clock)
 	if _redraw_stage:
 		stage.render_target_update_mode = SubViewport.UPDATE_ONCE
 		_redraw_stage = false
@@ -199,33 +182,26 @@ func _sync_wildlife() -> void:
 	for animal: Battle.Animal in visible_animals:
 		live[animal] = true
 		if not wildlife.has(animal):
-			if _new_wildlife:
-				wildlife[animal] = Beast.new(stage, animal.kind)
-			else:
-				var created := Figure.new(stage, animal.kind)
-				created.root.scale = Vector3.ONE * (1.38 if created.cargo else 1.13 if animal.kind == "beetle" else 1.04)
-				wildlife[animal] = created
-		var figure = wildlife[animal]
+			wildlife[animal] = Beast.new(stage, animal.kind)
+		var figure: Beast = wildlife[animal]
 		var distance := animal.distance
 		figure.map_position = animal.position
 		if interpolate and animal.health > 0 and distance != animal.previous_distance:
 			distance = lerpf(animal.previous_distance, distance, fraction)
 			figure.map_position = battle.curve.sample_baked(distance)
-		var ahead := clampf(distance + (-3.0 if animal.returning else 3.0), 0, length)
-		var step: Vector2 = battle.curve.sample_baked(ahead) - figure.map_position
+		# Keep combat on the centreline. The two visual lanes converge at the gate and barn.
+		var back := battle.curve.sample_baked(maxf(distance - 12, 0))
+		var front := battle.curve.sample_baked(minf(distance + 12, length))
+		var step := back.direction_to(front) * (-1.0 if animal.returning else 1.0)
+		var blend := smoothstep(0.0, 65.0, minf(distance, length - distance))
+		# Fast runners pass on the inside of their lane, away from heavy creatures.
+		var offset := 18.0 if animal.stats.speed < 2.0 else 1.0
+		if animal.returning:
+			offset = 16.0
+		figure.map_position += (step.orthogonal() * offset + Vector2.DOWN * 5.0) * blend
 		var heading := Vector2(step.x, step.y / sin(TILT))
-		if figure is Beast:
-			figure.root.position = ground(figure.map_position)
-			figure.follow(animal, distance, heading, fx.clock, fx.hits)
-			_redraw_stage = true
-			continue
-		if heading.length_squared() > 0.0001:
-			figure.root.rotation.y = atan2(heading.x, heading.y)
-		var phase := distance * 0.13
-		figure.root.position = ground(figure.map_position) + Vector3.UP * absf(sin(phase)) * 0.075
-		if figure.cargo:
-			figure.cargo.visible = animal.carrying > 0
-		figure.walk(phase)
+		figure.root.position = ground(figure.map_position)
+		figure.follow(animal, heading, fx.clock, fx.hits)
 		_redraw_stage = true
 	for animal in wildlife.keys():
 		if not live.has(animal):

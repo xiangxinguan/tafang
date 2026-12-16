@@ -242,6 +242,9 @@ func _show_summary() -> void:
 	var stats: Dictionary = Data.MONKEYS[tower.kind]
 	heading.text = stats.name
 	detail.text = stats.detail
+	if tower.kind == "king" and tower.upgraded:
+		var damage := Battle.Aim.Staff.damage_for(true, tower.get("specialization", &""))
+		detail.text = "每0.4秒造成%d点伤害" % damage
 	upgrade_button.text = "已升级" if tower.upgraded else "升级 %d" % int(stats.upgrade)
 	upgrade_button.disabled = tower.upgraded or battle.over
 	upgrade_button.modulate = Color("#e7bb98") if battle.coins < stats.upgrade else Color.WHITE

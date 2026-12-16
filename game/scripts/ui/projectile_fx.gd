@@ -12,8 +12,10 @@ const MODELS := {
 	"crossbow": [preload("res://assets/projectiles/crossbow.glb"), preload("res://assets/projectiles/crossbow_upgraded.glb")],
 	"drum": [preload("res://assets/projectiles/drum.glb"), preload("res://assets/projectiles/drum_upgraded.glb")]
 }
+const StaffVisual := preload("res://scripts/ui/staff_visual.gd")
+const Staff := StaffVisual.Staff
 const Trails := preload("res://scripts/ui/attack_trails.gd")
-const WINDUP := {"dart": .135, "coconut": .225, "net": .185, "crossbow": .16, "drum": .195, "king": .19}
+const WINDUP := {"dart": .135, "coconut": .225, "net": .185, "crossbow": .16, "drum": .195, "king": Staff.WINDUP}
 const AFTER := 0.24
 
 class Flight:
@@ -36,24 +38,22 @@ class Flight:
 	var in_flight := false
 	var source: Vector2
 	var impact: Vector2
-	var pivot: Vector2
+	var fixed_point := Vector2.INF
+	var tip: Vector2
 	var staff_mesh: Mesh
 	var staff_finish: Material
 	var actor_scale := 1.0
 	var showcase := false
 
-	func departure() -> Vector2:
-		return previous.position if previous else origin
-
-	func destination() -> Vector2:
-		if landing != Vector2.INF and kind != "net":
-			return landing
-		return target.position
-
 	func arrives() -> float:
 		return starts + duration
 
 var flights: Array[Flight] = []
+var locate := Callable()
+
+
+func position_of(animal: Animal) -> Vector2:
+	return locate.call(animal) if locate.is_valid() else animal.position
 
 
 func play(kind: String, origin: Vector2, attack: Dictionary, slot: int, now: float) -> Dictionary:
@@ -81,12 +81,10 @@ func play(kind: String, origin: Vector2, attack: Dictionary, slot: int, now: flo
 	shot.radius = attack.radius
 	shot.windup = WINDUP[kind]
 	shot.slot = slot
+	if kind == "king":
+		shot.fixed_point = attack.staff.center if attack.has("staff") else target.position
 	for current in targets:
-		var arrival := shot.arrives()
-		if kind == "king":
-			var fraction := origin.distance_to(current.position) / maxf(shot.radius, 1.0)
-			arrival = now + lerpf(.07, span, clampf(fraction, 0.0, 1.0))
-		arrivals[current] = arrival
+		arrivals[current] = shot.arrives()
 	return arrivals
 
 
@@ -103,6 +101,8 @@ func _launch(kind: String, origin: Vector2, target: Animal, now: float, duration
 
 func _air_time(kind: String, travel: float) -> float:
 	match kind:
+		"king":
+			return Staff.FLIGHT
 		"dart":
 			return clampf(travel / 685.0, .16, .30)
 		"crossbow":
@@ -122,11 +122,11 @@ func advance(now: float) -> void:
 			if not shot.previous:
 				released.emit(shot.kind, shot.origin, shot.slot)
 		if now >= shot.arrives() and shot.landing == Vector2.INF:
-			shot.landing = shot.target.position
+			shot.landing = shot.fixed_point if shot.kind == "king" else position_of(shot.target)
 			landed.emit(shot.kind, shot.landing, shot.slot)
 	for i in range(flights.size() - 1, -1, -1):
 		var shot := flights[i]
-		if now >= shot.arrives() + AFTER:
+		if now >= shot.arrives() + (Staff.SPIN if shot.kind == "king" else AFTER):
 			if shot.model:
 				shot.model.queue_free()
 			flights.remove_at(i)
@@ -137,10 +137,18 @@ func sync(stage: SubViewport, ground: Callable, project: Callable, now: float) -
 		var age := now - shot.starts
 		if age < 0.0 and shot.previous:
 			continue
-		shot.impact = project.call(ground.call(shot.destination()) + Vector3.UP * .43)
-		shot.pivot = project.call(ground.call(shot.origin))
+		var destination := shot.landing
+		if shot.kind == "king":
+			destination = shot.fixed_point
+		elif destination == Vector2.INF or shot.kind == "net":
+			destination = position_of(shot.target)
+		var height := .96 if locate.is_valid() else .43
+		if shot.kind == "king":
+			height = .54 if shot.showcase else .72
+		var to: Vector3 = ground.call(destination) + Vector3.UP * height
+		shot.impact = project.call(to)
 		var linger := shot.kind == "net" and age < shot.duration + .16
-		if age >= shot.duration and not linger:
+		if age >= shot.duration and not linger and shot.kind != "king":
 			if shot.model:
 				shot.model.hide()
 			continue
@@ -148,14 +156,14 @@ func sync(stage: SubViewport, ground: Callable, project: Callable, now: float) -
 			if shot.kind == "king":
 				if not shot.staff_mesh:
 					continue
-				shot.model = _regalia(shot)
+				shot.model = StaffVisual.create(shot)
 			else:
 				shot.model = Studio.painted_model(MODELS[shot.kind][int(shot.enhanced)])
 			stage.add_child(shot.model)
-		var from: Vector3 = ground.call(shot.departure()) + Vector3.UP * (.43 if shot.previous else 1.15)
+		var origin := position_of(shot.previous) if shot.previous else shot.origin
+		var from: Vector3 = ground.call(origin) + Vector3.UP * (height if shot.previous else 1.15)
 		if shot.grip != Vector3.INF:
 			from = shot.grip
-		var to: Vector3 = ground.call(shot.destination()) + Vector3.UP * .43
 		var t := clampf(age / shot.duration, 0.0, 1.0)
 		_move(shot, from, to, t, age)
 		shot.source = project.call(from)
@@ -164,35 +172,9 @@ func sync(stage: SubViewport, ground: Callable, project: Callable, now: float) -
 			var tip := shot.model.position
 			if shot.kind == "king":
 				tip += shot.model.basis.z * 1.15
-			var at: Vector2 = project.call(tip)
-			_trace(shot, at)
-
-
-# Pivot the character's textured accessory around its centre in the hand.
-func _regalia(shot: Flight) -> Node3D:
-	var pivot := Node3D.new()
-	var prop := MeshInstance3D.new()
-	prop.mesh = shot.staff_mesh
-	prop.material_override = shot.staff_finish
-	prop.layers = 2
-	var axis := Vector3(-.4271, 1, -.2538) if shot.enhanced else Vector3(-.1526, 1, -.0368)
-	prop.basis = Basis(Quaternion(axis.normalized(), Vector3.BACK))
-	prop.position = -(prop.basis * prop.get_aabb().get_center())
-	pivot.add_child(prop)
-	# The original prop is occluded by clothing on the back. Fill the hidden side during the turn.
-	var lining := CylinderMesh.new()
-	lining.height = 2.40 if shot.enhanced else 2.30
-	lining.top_radius = .036
-	lining.bottom_radius = .036
-	lining.radial_segments = 12
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color("#54291e") if shot.enhanced else Color("#643f28")
-	lining.material = wood
-	var core := MeshInstance3D.new()
-	core.mesh = lining
-	core.rotation.x = PI*.5
-	pivot.add_child(core)
-	return pivot
+			shot.tip = project.call(tip)
+			if age < shot.duration:
+				_trace(shot, shot.tip)
 
 
 func _trace(shot: Flight, at: Vector2) -> void:
@@ -216,9 +198,7 @@ func _move(shot: Flight, from: Vector3, to: Vector3, t: float, age: float) -> vo
 	# Keep the transform invertible even on the very first frame.
 	scale = maxf(.01, scale)
 	if shot.kind == "king":
-		model.position = from + shot.hand_basis.x * (.12 + .13 * sin(t * PI))
-		model.basis = shot.hand_basis * Basis(Vector3.UP, PI * .5) * Basis(Vector3.RIGHT, .16 * cos(t * TAU))
-		model.scale = Vector3.ONE * maxf(.01, shot.actor_scale * smoothstep(-shot.windup, -.025, age))
+		StaffVisual.move(shot, from, to, t, age)
 		return
 	var travel := to - from
 	var yaw := atan2(travel.x, travel.z)

@@ -35,7 +35,7 @@ func _render() -> void:
 			view.add_child(actor)
 		else:
 			var frame: Array = Stage.FRAME[kind]
-			var camera := Studio.camera_for(view, frame[1] * .84, .21, true)
+			var camera := Studio.camera_for(view, frame[1] * 1.08, .21, true)
 			camera.position.y += frame[0]
 			var actor := Stage.Beast.new(view, kind, load("res://assets/models/wildlife/gallery/%s.glb" % kind))
 			actor.root.rotation.y = -.27

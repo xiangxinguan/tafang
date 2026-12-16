@@ -1,6 +1,7 @@
 extends RefCounted
 
 const AREA := Rect2(0, 0, 968, 536)
+const ROAD_RADIUS := 43.0
 const CELL := 64
 const ORIGIN := Vector2(4, 21)
 const HALF := Vector2(CELL, CELL) * 0.5
@@ -92,7 +93,7 @@ static func grove(level_id: int, index: int) -> Vector2:
 
 
 static func allows(level_id: int, route: Array, point: Vector2) -> bool:
-	if near_line(point, route, 32.0 + FOOTPRINT):
+	if near_line(point, route, ROAD_RADIUS + FOOTPRINT):
 		return false
 	for place: Vector2 in [route.front(), route.back()]:
 		if Rect2(place - Vector2(35,39), Vector2(70,78)).grow(FOOTPRINT).has_point(point):

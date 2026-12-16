@@ -28,6 +28,7 @@ var rule_id: StringName = &""
 var modules := Modules.new()
 var countdown := 0.0
 var animals: Array[Animal] = []
+var staves: Array[Aim.Staff] = []
 var bananas := Data.BANANAS
 var capacity := Data.BANANAS
 var match_id := ""
@@ -40,6 +41,7 @@ var command_charges := 0
 var command_left := 0.0
 var active := false
 var speed := 1
+var _campaign := false
 var _queue := Wave.new()
 var _length: float
 
@@ -56,9 +58,12 @@ func setup(id: int, snapshot: Dictionary, challenge_level: Dictionary = {}, clea
 	level = Data.LEVELS[id - 1] if challenge_level.is_empty() else challenge_level
 	tower_limit = int(Rules.MODES[rule_id].limit) if rule_id != &"" else 0
 	coins = snapshot.get("coins", level.cash)
-	var campaign := challenge_level.is_empty() and rule_id == &""
-	specializations_enabled = campaign and id >= 2
-	command_enabled = campaign and id >= 3
+	_campaign = challenge_level.is_empty() and rule_id == &""
+	if _campaign:
+		level = level.duplicate()
+		level.interval = Data.PRESSURE[id - 1].interval
+	specializations_enabled = _campaign and id >= 2
+	command_enabled = _campaign and id >= 3
 	command_left = 0.0
 	if command_enabled:
 		command_charges = clampi(int(snapshot.get("command_charges", 1)), 0, Tactics.COMMAND_MAX)
@@ -66,7 +71,7 @@ func setup(id: int, snapshot: Dictionary, challenge_level: Dictionary = {}, clea
 		command_charges = 0
 	warehouse_tier = 0
 	capacity = Data.BANANAS
-	if campaign:
+	if _campaign:
 		if snapshot.has("bananas") or snapshot.has("wave"):
 			warehouse_tier = int(snapshot.get("warehouse_tier", 0))
 			capacity = int(snapshot.get("capacity", Data.BANANAS))
@@ -80,7 +85,7 @@ func setup(id: int, snapshot: Dictionary, challenge_level: Dictionary = {}, clea
 	king_built = snapshot.get("king_built", false)
 	var path := Route.rounded(PackedVector2Array(level.route))
 	_restore_towers(snapshot, path, level.slots)
-	modules.setup(snapshot, cleared if campaign else 0)
+	modules.setup(snapshot, cleared if _campaign else 0)
 	curve = Curve2D.new()
 	curve.bake_interval = 2.0
 	for point in path:
@@ -207,12 +212,16 @@ func _step(delta: float) -> void:
 				cargo_taken.emit(animal.position, animal.carrying)
 			changed.emit()
 
+	for i in range(staves.size() - 1, -1, -1):
+		if not staves[i].advance(delta, animals, _hit):
+			staves.remove_at(i)
 	for index: int in towers:
 		var tower: Dictionary = towers[index]
 		tower.cooldown = maxf(0.0, float(tower.cooldown) - delta)
 		if tower.cooldown <= 0.000001:
 			_fire(index, tower)
 	if animals.is_empty() and _queue.is_empty():
+		staves.clear()
 		coins += 20
 		wave += 1
 		command_left = 0.0
@@ -230,6 +239,9 @@ func _step(delta: float) -> void:
 
 func _spawn(kind: String) -> void:
 	var animal := Animal.new(kind, level.route[0])
+	if _campaign:
+		animal.stats = Data.campaign_stats(level_id, wave, kind)
+		animal.health = animal.stats.hp
 	if kind == "bear" and rule_id == &"bear":
 		animal.rush = Animal.Rush.new()
 	animals.append(animal)
@@ -237,11 +249,14 @@ func _spawn(kind: String) -> void:
 
 
 func _fire(index: int, tower: Dictionary) -> void:
-	var attack := Aim.attack(tower, animals)
+	var attack := Aim.attack(tower, animals, curve)
 	if attack.is_empty():
 		return
 	tower.cooldown = Data.MONKEYS[tower.kind].interval
 	fired.emit(tower.kind, tower.position, attack, index)
+	if attack.has("staff"):
+		staves.append(attack.staff)
+		return
 	for animal: Animal in attack.targets:
 		_hit(animal, attack.damage, tower.kind == "crossbow")
 
@@ -265,6 +280,7 @@ func _hit(animal: Animal, damage: int, pierce := false) -> void:
 
 
 func _finish(won: bool) -> void:
+	staves.clear()
 	over = true
 	active = false
 	set_physics_process(false)

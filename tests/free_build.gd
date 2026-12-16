@@ -7,8 +7,8 @@ const Ground := preload("res://data/build_ground.gd")
 const Main := preload("res://scenes/main.tscn")
 const DEFENSE_SPOTS := [
 	[Vector2(292,309), Vector2(676,309), Vector2(356,309), Vector2(740,309), Vector2(612,309), Vector2(548,309)],
-	[Vector2(420,245), Vector2(484,181), Vector2(484,245), Vector2(228,309), Vector2(740,309), Vector2(420,181)],
-	[Vector2(484,245), Vector2(164,245), Vector2(484,309), Vector2(548,245), Vector2(292,53), Vector2(548,309)],
+	[Vector2(484,181), Vector2(484,245), Vector2(548,181), Vector2(740,309), Vector2(676,309), Vector2(804,245)],
+	[Vector2(484,309), Vector2(100,245), Vector2(548,245), Vector2(548,309), Vector2(356,437), Vector2(100,181)],
 ]
 
 class TestSave extends Save:

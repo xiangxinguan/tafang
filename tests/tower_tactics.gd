@@ -159,10 +159,10 @@ func campaign_battle() -> void:
 	var battle := Battle.new()
 	battle.setup(3, {})
 	battle.speed = 2
-	var lead := battle.build_tower(Vector2(484, 245), "dart")
+	var lead := battle.build_tower(Vector2(484, 309), "dart")
 	battle.upgrade(lead)
 	battle.set_priority(lead, Tactics.VANGUARD)
-	var spots := [Vector2(164, 245), Vector2(484, 309), Vector2(548, 245), Vector2(292, 53), Vector2(548, 309)]
+	var spots := [Vector2(100, 245), Vector2(548, 245), Vector2(548, 309), Vector2(356, 437), Vector2(100, 181)]
 	var uses: Array[int] = []
 	var outcomes: Array[bool] = []
 	battle.settled.connect(func(won: bool) -> void: outcomes.append(won))

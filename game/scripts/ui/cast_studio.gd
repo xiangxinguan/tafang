@@ -12,12 +12,12 @@ const MONKEYS := {
 }
 
 const ANIMALS := {
-	"mouse": preload("res://assets/models/mouse.glb"),
-	"weasel": preload("res://assets/models/weasel.glb"),
-	"beetle": preload("res://assets/models/beetle.glb"),
-	"raccoon": preload("res://assets/models/raccoon.glb"),
-	"fox": preload("res://assets/models/fox.glb"),
-	"bear": preload("res://assets/models/bear.glb"),
+	"mouse": preload("res://assets/models/wildlife/battle/mouse.glb"),
+	"weasel": preload("res://assets/models/wildlife/battle/weasel.glb"),
+	"beetle": preload("res://assets/models/wildlife/battle/beetle.glb"),
+	"raccoon": preload("res://assets/models/wildlife/battle/raccoon.glb"),
+	"fox": preload("res://assets/models/wildlife/battle/fox.glb"),
+	"bear": preload("res://assets/models/wildlife/battle/bear.glb"),
 }
 
 
@@ -57,18 +57,26 @@ static func figure(kind: String, upgraded := false, tone := 0, detail: PackedSce
 			mesh.lod_bias = 4.0
 			mesh.layers = 2
 		return model
-	var actor := painted_model(ANIMALS[kind])
-	var cargo := actor.find_child("Cargo", true, false) as Node3D
-	if cargo:
-		cargo.hide()
-	return actor
+	return wildlife(ANIMALS[kind])
 
 
 static func wildlife(scene: PackedScene) -> Node3D:
 	var actor := scene.instantiate() as Node3D
 	for part: MeshInstance3D in actor.find_children("*", "MeshInstance3D", true, false):
 		var finish := part.get_active_material(0) as StandardMaterial3D
-		finish.vertex_color_use_as_albedo = true
+		part.layers = 2
+		finish.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		finish.normal_scale = .58
+		finish.metallic = .44 if finish.metallic_texture else .06
+		if scene.resource_path.contains("/battle/"):
+			finish.emission_enabled = true
+			finish.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+			finish.emission_texture = finish.albedo_texture
+			finish.emission = Color.WHITE
+			finish.emission_energy_multiplier = .63
+			finish.rim_enabled = true
+			finish.rim = .41
+			finish.rim_tint = .55
 	return actor
 
 

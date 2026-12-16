@@ -7,7 +7,7 @@ const PREP := {
 	"net": [Vector3(-.20, 1.32, .55), Vector3(.20, 1.32, .55)],
 	"crossbow": [Vector3(-.14, 1.21, .36), Vector3(.14, 1.21, .64)],
 	"drum": [Vector3(-.65, 1.78, .66), Vector3(.64, 1.62, .72)],
-	"king": [Vector3(-.52, 1.29, .42), Vector3(.04, 1.48, .48)]
+	"king": [Vector3(-.64, 1.79, .10), Vector3(-.09, 1.85, .34)]
 }
 const STRIKE := {
 	"dart": [Vector3(-.08, 1.43, .78), Vector3(.60, .78, -.12)],
@@ -15,7 +15,7 @@ const STRIKE := {
 	"net": [Vector3(-.94, 1.55, .58), Vector3(.94, 1.55, .58)],
 	"crossbow": [Vector3(-.12, 1.40, .43), Vector3(.10, 1.40, .75)],
 	"drum": [Vector3(-.15, 1.21, .82), Vector3(.15, 1.20, .82)],
-	"king": [Vector3(-.12, 1.25, .58), Vector3(.39, 1.25, .58)]
+	"king": [Vector3(-.25, 1.43, .85), Vector3(.25, 1.43, .85)]
 }
 
 class Arm:
@@ -75,7 +75,7 @@ func _init(model: Node3D, kind: String, upgraded: bool) -> void:
 func pose(kind: String, time: float, windup: float, duration: float) -> bool:
 	var ready := smoothstep(-windup, -windup * .41, time)
 	var strike := smoothstep(-windup * .41, .008, time)
-	var hold := duration if kind == "king" else .065
+	var hold := duration * .38 if kind == "king" else .065
 	var end := hold + (.21 if kind == "dart" else .29)
 	var weight := ready * (1.0 - smoothstep(hold, end, time))
 	var a: Vector3 = PREP[kind][0].lerp(STRIKE[kind][0], strike)
@@ -104,11 +104,11 @@ func pose(kind: String, time: float, windup: float, duration: float) -> bool:
 			a.y += .27 * recoil
 			b.y += .16 * recoil
 		"king":
-			var turn := smoothstep(0.0, duration, time)
-			spin = -ready * .86 + turn * (TAU + 1.10) - .24 * smoothstep(hold, end, time)
-			lean = .085 * weight
-			a.y += sin(turn * PI) * .18
-			b.y = a.y + .20 * (1.0 - strike)
+			spin = weight * lerpf(-.68, .14, strike)
+			lean = weight * lerpf(-.16, .27, strike)
+			a.y -= .21 * recoil
+			b.y -= .21 * recoil
+			flick = lerpf(-.45, .55, strike)
 	var r := right.reach(rig, a, weight, flick)
 	var l := left.reach(rig, b, weight, flick)
 	grip = (r + l) * .5

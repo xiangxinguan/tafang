@@ -76,6 +76,8 @@ func matchup(label: String, id: int, defend: bool, rule := &"", daily: Dictionar
 			wait_for_cargo = false
 		if defend and not wait_for_cargo and fitted_wave != battle.wave:
 			fitted_wave = battle.wave
+			if id == 6 and rule == &"" and daily.is_empty() and not battle.king_built:
+				battle.build_tower(spots[0], "king")
 			for at: Vector2 in spots:
 				if battle.can_build("dart") and battle.space_free(at):
 					battle.build_tower(at, "dart")

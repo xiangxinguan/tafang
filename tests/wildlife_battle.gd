@@ -46,6 +46,9 @@ func run() -> void:
 	for i in 39:
 		battle._physics_process(1.0/60)
 	await create_timer(.42).timeout
+	if battle.paused:
+		page._resume()
+		battle.set_physics_process(false)
 	await shot("moon-wave10")
 	var actors := page.board.cast_layer.wildlife
 	var seen := {}
@@ -58,6 +61,8 @@ func run() -> void:
 			check(seen[animal.kind] == mesh.mesh, "shared mesh")
 		seen[animal.kind] = mesh.mesh
 	check(seen.size() == 6, "all six actors")
+	for kind: String in seen:
+		check_gait(page.board.cast_layer.stage, kind)
 	var snow := weakref(page.snow) as WeakRef
 	page.replay_requested.emit()
 	await process_frame
@@ -110,3 +115,33 @@ func run() -> void:
 	await create_timer(.2).timeout
 	print("Wildlife battle ", checks, " failures ", failures)
 	quit(int(failures>0))
+
+
+func check_gait(stage: SubViewport, kind: String) -> void:
+	var actor := Actor.new(stage, kind)
+	var animal := Actor.Animal.new(kind, Vector2.ZERO)
+	var hits: Array[Dictionary] = []
+	actor.follow(animal, Vector2.DOWN, 0, hits)
+	var foot := actor.joints.FootL as int
+	var height := actor.rig.get_bone_global_rest(foot).origin.y
+	var stride: float = actor.root.scale.x * Actor.GAIT[kind][1]
+	var planted := actor.root.transform * actor.rig.get_bone_global_pose(foot).origin
+	actor.root.position.z = .25 * stride
+	actor.follow(animal, Vector2.DOWN, .10, hits)
+	var middle := actor.root.transform * actor.rig.get_bone_global_pose(foot).origin
+	check(absf(middle.z - planted.z) < .012, "stance foot stays planted "+kind)
+	check(absf(middle.y / actor.root.scale.x - height) < .009, "foot at ground "+kind)
+	var phase := actor.phase
+	actor.follow(animal, Vector2.DOWN, .14, hits)
+	check(actor.phase == phase, "stationary phase "+kind)
+	actor.root.position.z = .75 * stride
+	actor.follow(animal, Vector2.DOWN, .25, hits)
+	check(actor.rig.get_bone_global_pose(foot).origin.y > height + .04, "swing foot clears ground "+kind)
+	animal.carrying = 1
+	actor.follow(animal, Vector2.UP, .30, hits)
+	actor.follow(animal, Vector2.UP, .95, hits)
+	check(actor.cargo.visible and actor.cargo.position.y > .40, "return holding fruit "+kind)
+	animal.carrying = 0
+	actor.follow(animal, Vector2.UP, 1.0, hits)
+	check(not actor.cargo.visible, "no phantom fruit "+kind)
+	actor.root.free()

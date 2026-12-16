@@ -26,7 +26,7 @@ const MOON := {
 	"name": "月下蕉仓", "terrain": "月潭连环急弯", "cash": 220, "interval": 0.80,
 	"route": [Vector2(59,157), Vector2(228,154), Vector2(317,223), Vector2(506,222),
 		Vector2(532,147), Vector2(655,132), Vector2(716,186), Vector2(663,271),
-		Vector2(513,319), Vector2(540,379), Vector2(710,367), Vector2(902,296)],
+		Vector2(513,319), Vector2(540,414), Vector2(710,388), Vector2(902,296)],
 	"slots": [Vector2(114,195), Vector2(255,204), Vector2(284,321), Vector2(408,228),
 		Vector2(501,112), Vector2(605,232), Vector2(762,312), Vector2(853,179)],
 	"waves": [[5,3,3,2,1], [5,3,3,2,2], [5,4,3,2,2], [6,4,3,2,2], [5,4,3,3,3],

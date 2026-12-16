@@ -56,7 +56,10 @@ func _check_attack(kind: String, upgraded := false) -> void:
 	battle._fire(id, battle.towers[id])
 	var fx := board.fx
 	var pending := fx.projectiles.flights
-	_check(target.health == 0 and not battle.animals.has(target), kind + ": immediate battle resolution")
+	if kind == "king":
+		_check(target.health == 1 and battle.staves.size() == 1, "king damage waits for landing")
+	else:
+		_check(target.health == 0 and not battle.animals.has(target), kind + ": immediate battle resolution")
 	_check(pending.size() == (3 if kind == "drum" else 1), kind + ": expected sequence")
 	if pending.is_empty():
 		board.free()
@@ -64,7 +67,7 @@ func _check_attack(kind: String, upgraded := false) -> void:
 		return
 	var shot := pending[0]
 	_check(shot.kind == kind and shot.target == target, kind + ": correct projectile and target")
-	_check(shot.duration > 0 and fx.hits[0].time > fx.clock, kind + ": sparks wait for arrival")
+	_check(shot.duration > 0 and (fx.hits.is_empty() if kind == "king" else fx.hits[0].time > fx.clock), kind + ": sparks wait for arrival")
 	battle.speed = 2
 	fx._process(shot.windup * .30)
 	board.cast_layer.sync(1.0 / 60.0)
@@ -87,11 +90,8 @@ func _check_attack(kind: String, upgraded := false) -> void:
 	board.cast_layer.sync(1.0 / 60.0)
 	_check(shot.model != null and shot.model.visible, kind + ": 3D projectile visible midflight")
 	_check(board.cast_layer.wildlife.has(target), kind + ": target stays visible until impact")
-	if kind != "king":
-		_check(shot.grip.is_equal_approx(release_point) and shot.model.position.distance_to(shot.grip) > .25,
-			kind + ": free flight from the hand")
-	else:
-		_check(not shot.grip.is_equal_approx(release_point), kind + ": staff follows the turn")
+	_check(shot.grip.is_equal_approx(release_point) and shot.model.position.distance_to(shot.grip) > .25,
+		kind + ": free flight from the hand")
 	if kind == "king":
 		var skin := shot.model.get_child(0) as MeshInstance3D
 		_check(skin.mesh == figure.weapon.mesh and skin.material_override == figure.weapon.material_override,
@@ -107,7 +107,7 @@ func _check_attack(kind: String, upgraded := false) -> void:
 			and pending[1].previous == target, "thunder bead jumps from the last hit")
 	elif kind == "king":
 		var staff: Node3D = board.cast_layer.monkeys[id].weapon
-		_check(staff != null and not staff.visible, "held staff hidden during sweep")
+		_check(staff != null and not staff.visible, "back staff hidden during throw")
 	elif kind == "net":
 		_check(shot.model.scale.x > 0.35, "mesh opened in flight")
 	_check(is_equal_approx(fx.clock, shot.starts + shot.duration / 2.0), kind + ": double speed updates the timeline")
@@ -116,12 +116,24 @@ func _check_attack(kind: String, upgraded := false) -> void:
 	board.cast_layer.sync(1.0 / 60.0)
 	_check(fx.attacks.is_empty() and rig.get_bone_global_pose(palm).origin.is_equal_approx(
 		rig.get_bone_global_rest(palm).origin), kind + ": hands return to rest")
+	if kind == "king":
+		_check(pending.size() == 1 and shot.model.visible and shot.landing == battle.staves[0].center,
+			"staff remains on the road after the monkey recovers")
+		var center: Vector3 = shot.model.position
+		var basis: Basis = shot.model.basis
+		target.position += Vector2(120, 0)
+		fx._process(.05)
+		board.cast_layer.sync(.05)
+		_check(shot.model.position == center and shot.model.basis != basis, "staff spins in place")
+		battle.animals.clear()
+		fx._process(.4)
+		board.cast_layer.sync(.04)
 	_check(fx.projectiles.flights.is_empty() and not board.cast_layer.wildlife.has(target),
 		kind + ": expired projectile and defeated model are cleared")
 	if kind == "crossbow":
 		_check(figure.motion.bow.transform.is_equal_approx(Transform3D.IDENTITY), "bow stowed")
 	if kind == "king":
 		var staff: Node3D = board.cast_layer.monkeys[id].weapon
-		_check(staff != null and staff.visible, "staff returns after sweep")
+		_check(staff != null and staff.visible, "staff ready for another throw")
 	board.free()
 	battle.free()

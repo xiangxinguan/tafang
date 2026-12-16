@@ -41,7 +41,8 @@ func _ready() -> void:
 
 func _fire(kind: String, from: Vector2, attack: Dictionary, slot: int) -> void:
 	var target: Animal = attack.target
-	aim[slot] = from.angle_to_point(target.position)
+	var point: Vector2 = attack.staff.center if attack.has("staff") else projectiles.position_of(target)
+	aim[slot] = from.angle_to_point(point)
 	var index := projectiles.flights.size()
 	_arrivals = projectiles.play(kind, from, attack, slot, clock)
 	var upgraded: bool = battle.towers.get(slot, {}).get("upgraded", false)
@@ -51,7 +52,9 @@ func _fire(kind: String, from: Vector2, attack: Dictionary, slot: int) -> void:
 
 
 func _strike(animal: Animal) -> void:
-	_last_impact = _arrivals.get(animal, clock)
+	# Ground hits have no flight delay. Let the next frame deliver their effects once.
+	_last_impact = _arrivals.get(animal, clock + .000001)
+	_arrivals.erase(animal)
 	var defeated := animal.health == 0
 	hits.append({"animal": animal, "time": _last_impact, "defeated": defeated})
 	if defeated:
@@ -73,7 +76,7 @@ func _process(delta: float) -> void:
 			var animal: Animal = hit.animal
 			animal_reacted.emit(animal.kind, animal.position, hit.defeated)
 			if animal.kind == "bear":
-				tremor_point = animal.position
+				tremor_point = projectiles.position_of(animal)
 				tremor_end = clock + .24
 		if clock - float(hit.time) >= .12:
 			hits.remove_at(i)
@@ -108,7 +111,7 @@ func _draw() -> void:
 	for hit in hits:
 		var age := clock - float(hit.time)
 		if age >= 0.0:
-			var center: Vector2 = hit.animal.position - Vector2(0, 8)
+			var center: Vector2 = projectiles.position_of(hit.animal) - Vector2(0, 20)
 			var left := 1.0 - age / .12
 			draw_circle(center, 4.0 * left, Color("#fff3ce", left * .79), true, -1, true)
 	for token in coins:
@@ -131,11 +134,11 @@ func _draw() -> void:
 func _bear_phase(animal: Animal) -> void:
 	if animal.rush.phase == Animal.Rush.Phase.WINDUP:
 		var pulse := .6 + .35 * sin(clock * 9.0 * TAU)
-		draw_circle(animal.position, 34.0 + pulse * 10.0, Color(Color("#ee4035"), .23 * pulse), true, -1, true)
-		draw_arc(animal.position, 37.0 + pulse * 7.0, 0, TAU, 40, Color(Color("#ff7460"), pulse), 3.0, true)
+		draw_circle(projectiles.position_of(animal), 34.0 + pulse * 10.0, Color(Color("#ee4035"), .23 * pulse), true, -1, true)
+		draw_arc(projectiles.position_of(animal), 37.0 + pulse * 7.0, 0, TAU, 40, Color(Color("#ff7460"), pulse), 3.0, true)
 	elif animal.rush.phase == Animal.Rush.Phase.RUSH:
 		var mover := animal.position - battle.curve.sample_baked(animal.previous_distance)
 		var trail := -mover.normalized() * 38.0
 		for y in [-15.0, -2.0, 11.0]:
-			var point := animal.position + Vector2(0, y)
+			var point := projectiles.position_of(animal) + Vector2(0, y)
 			draw_line(point, point + trail, Color("#fb805b", .72), 2.8, true)

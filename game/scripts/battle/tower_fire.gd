@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Data := preload("res://data/campaign.gd")
+const Staff := preload("res://scripts/battle/spinning_staff.gd")
 const Animal := preload("res://scripts/battle/animal.gd")
 const Tactics := preload("res://data/tower_tactics.gd")
 
@@ -36,7 +37,7 @@ static func _score(animal: Animal, distance: float, priority: StringName) -> Vec
 	return Vector2(0, -animal.distance)
 
 
-static func attack(tower: Dictionary, animals: Array[Animal]) -> Dictionary:
+static func attack(tower: Dictionary, animals: Array[Animal], curve: Curve2D = null) -> Dictionary:
 	var kind: String = tower.kind
 	var upgraded: bool = tower.upgraded
 	var origin: Vector2 = tower.position
@@ -71,9 +72,9 @@ static func attack(tower: Dictionary, animals: Array[Animal]) -> Dictionary:
 				targets.append(next)
 				remaining.erase(next)
 		"king":
-			damage = 9 if upgraded else 6
-			radius = reach
-			targets = _within(animals, origin, reach)
+			var staff := Staff.new(target, curve, upgraded, branch)
+			targets.clear()
+			return {"target": target, "targets": targets, "radius": staff.radius, "staff": staff}
 	if branch == Tactics.POWER:
 		damage += Tactics.bonus_damage(kind)
 	elif branch == Tactics.CONTROL and kind != "net":

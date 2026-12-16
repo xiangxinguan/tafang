@@ -15,6 +15,7 @@ func _ready() -> void:
 	terrain_material.shader = Surface
 	terrain_material.set_shader_parameter("garden", load(GARDEN % level_id))
 	terrain_material.set_shader_parameter("level", level_id)
+	terrain_material.set_shader_parameter("road_radius", Ground.ROAD_RADIUS)
 	var path := Route.rounded(route)
 	var shader_route := path.duplicate()
 	shader_route.resize(Route.MAX_POINTS)

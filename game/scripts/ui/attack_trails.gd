@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Staff := preload("res://scripts/battle/spinning_staff.gd")
 const TINT := {
 	"dart": Color("#cdf866"), "coconut": Color("#ffae54"), "net": Color("#57f5b2"),
 	"crossbow": Color("#87dbff"), "drum": Color("#ce91ff"), "king": Color("#ffb232")
@@ -23,15 +24,11 @@ static func draw(canvas: Node2D, shot, age: float, fade: float) -> void:
 		_flight(canvas, shot, color, size, t)
 		if shot.enhanced and shot.trail.size() > 1:
 			_aura(canvas, shot, color, t)
-	elif shot.kind != "king":
+	elif shot.kind == "king":
+		_spin(canvas, shot, color, age - shot.duration)
+	else:
 		var at: Vector2 = shot.impact
 		_impact(canvas, shot, at, color, size, clampf((age - shot.duration) / fade, 0, 1))
-	if shot.kind == "king":
-		if shot.showcase:
-			canvas.draw_set_transform(Vector2(0, shot.pivot.y * .74), 0, Vector2(1,.26))
-		_sweep(canvas, shot, color, age / (shot.duration + fade))
-		if shot.showcase:
-			canvas.draw_set_transform(Vector2.ZERO)
 
 
 static func _flight(c: Node2D, shot, color: Color, size: float, t: float) -> void:
@@ -92,21 +89,36 @@ static func _lightning(c: Node2D, a: Vector2, b: Vector2, color: Color, t: float
 	c.draw_polyline(line, Color("#fff0ff", color.a), 1.5, true)
 
 
-static func _sweep(c: Node2D, shot, color: Color, t: float) -> void:
-	var reach := lerpf(19.0, shot.radius, smoothstep(.0, .66, t))
-	var angle := t * TAU * 1.45
-	var fade := pow(1.0 - t, 1.9)
-	if shot.enhanced:
-		var gold := Color("#ffe787", fade)
-		c.draw_arc(shot.pivot, reach*.77, -angle, TAU-angle, 64, gold, 2.0, true)
-		for i in 8:
-			var side := Vector2.from_angle(i*TAU/8-angle)
-			_chip(c, shot.pivot + side * reach*.77, side, 7*(1-t), gold)
-	for j in 3:
-		var start := angle + j * TAU / 3
-		c.draw_arc(shot.pivot, reach, start, start + 1.57, 32, Color(color, .84 * fade), 2.6, true)
-		c.draw_arc(shot.pivot, reach - 5, start + .74, start + 1.6, 20, Color("#fff2a3", fade), 1.6, true)
-		_star(c, shot.pivot + Vector2.from_angle(start + 1.57) * reach, 7 * (1-t), Color(color, 1-t), angle)
+static func _spin(c: Node2D, shot, color: Color, elapsed: float) -> void:
+	var center: Vector2 = shot.impact
+	var depth := .35 if shot.showcase else .5
+	var tip: Vector2 = (shot.tip - center) / Vector2(1, depth)
+	var reach := tip.length()
+	if reach < 2.0:
+		return
+	var fade := 1.0 - smoothstep(Staff.SPIN - .18, Staff.SPIN, elapsed)
+	var angle := tip.angle()
+	var gold := Color("#fff1a5", fade)
+	# Follow both ends of the physical staff in the camera's projected ground plane.
+	c.draw_set_transform(center, 0, Vector2(1, depth))
+	if elapsed < .26:
+		var t := elapsed / .26
+		c.draw_arc(Vector2.ZERO, reach * (.52 + .72*t), 0, TAU, 64, Color(gold, 1-t), 3, true)
+	for i in 2:
+		var end := angle + PI * i
+		for j in 7:
+			var head := end - j * .23
+			var strength := (1.0 - j / 7.0) * fade
+			c.draw_arc(Vector2.ZERO, reach, head - .23, head, 7, Color(color, strength * .72), 8 * strength, true)
+			c.draw_arc(Vector2.ZERO, reach, head - .23, head, 7, Color(gold, strength), 2.5 * strength, true)
+		if shot.enhanced:
+			c.draw_arc(Vector2.ZERO, reach * .78, end - 1.9, end, 28, Color("#ff8535", .8*fade), 3.4, true)
+			for j in 4:
+				var dir := Vector2.from_angle(end - .53*j)
+				_chip(c, dir * (reach + 7), dir, 5*fade, gold)
+	c.draw_set_transform(Vector2.ZERO)
+	for side: float in [-1.0, 1.0]:
+		_star(c, center + (shot.tip-center)*side, (9 if shot.enhanced else 6)*fade, gold, angle)
 
 
 static func _impact(c: Node2D, shot, at: Vector2, color: Color, size: float, t: float) -> void:

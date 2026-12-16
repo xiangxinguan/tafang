@@ -1,5 +1,44 @@
 # 冰雪与怪物图鉴核查
 
+## 直立怪物与拿蕉动作
+
+六只用户提供的静态 GLB 各有一套战斗和图鉴资源。原始文件保留在项目外的「混元3D-猴塔建模准备」目录。图鉴每只约 30 万三角面，保留原始 4096 贴图。战斗版普通怪物约 2.2 万三角面，黑熊约 3 万，贴图边长 1024。桌面及移动项目共用新战斗模型，此次仅在 Windows 验证，手机包尚未重建或实测。
+
+战斗按三维地面位移推进步态，按空载、负重和冲刺调整步幅。每个脚掌在支撑期相对地面固定，膝关节按脚掌目标求解。模型手掌绑定一束立体香蕉，实际数量仍由战斗的携带量和头顶图标表示。疾跑鼬用另一侧空手取蕉，浣熊抬手后把香蕉抛向背篓骨骼。点击图鉴的「拿香蕉」可重播动作。
+
+### 复建资源
+
+从仓库根目录运行下列 PowerShell 命令。需要 Python 3 和 NumPy、Node.js、Godot 4.7.2。脚本使用这批模型的朝向和体型，若换用新造型，应重新核对 upright_rig.py 的关节位置与区域划分。旧版 build.py 的战斗及图鉴样例已改写到 build/legacy-wildlife，避免覆盖直立角色。
+
+```powershell
+$root = (Get-Location).Path
+$source = (Resolve-Path '../混元3D-猴塔建模准备').Path
+$godot = (Resolve-Path '../工具/Godot-4.7.2/Godot_v4.7.2-stable_win64_console.exe').Path
+$cache = (New-Item -ItemType Directory -Force build/upright-cache).FullName
+$tools = "$root/tools/wildlife"
+Push-Location $cache
+try {
+    npm install --no-save meshoptimizer@1.3.0
+    python -B "$tools/extract_upright.py" "$source"
+    node "$tools/reduce_upright.mjs" mouse weasel beetle raccoon fox bear
+    & $godot --headless --path "$root/game" --script "$tools/texture_upright.gd" -- "$cache"
+    python -B "$tools/pack_upright.py" "$cache"
+} finally {
+    Pop-Location
+}
+& $godot --headless --path game --import
+& $godot --path game --script "$root/tools/models/render_portraits.gd" -- --animals-only
+& $godot --headless --path game --import
+```
+
+### 验证记录
+
+Windows、RTX 4060 Laptop、Godot 4.7.2 OpenGL。图鉴 399 项、战斗 107 项、雪景 74 项、猴塔双形态 44 项通过。检查了手掌与果柄位置、浣熊背篓落点、脚掌支撑与抬脚、静止不走步、无货返程及黑熊冲锋。图鉴连续进出 10 次均释放模型与场景引用。1440 × 810，2 倍速，12 座塔与至少 40 只动物持续 30 秒，标准雪景平均 83.3 FPS，帧耗时 P95 为 16.283 ms。
+
+---
+
+# 历史记录（初版四足模型）
+
 2026-12-15 在 Windows、Godot 4.7.2、OpenGL 和 WASAPI 上验证。基准版本为 `7db7c95`。测试使用独立项目目录与存档。
 
 ## 玩法与交互

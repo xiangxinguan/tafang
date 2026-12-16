@@ -12,7 +12,8 @@ for kind in sys.argv[1:] or [*BREEDS, 'beetle']:
     for detail in ('battle','gallery','raw'):
         model = Sculpt(kind,detail)
         carapace(model) if kind == 'beetle' else sculpt(model)
-        target = ROOT / 'game/assets/models/wildlife' / detail
+        target = ROOT / 'build/legacy-wildlife' / detail
+        target.mkdir(parents=True, exist_ok=True)
         if detail == 'raw':
             target = ROOT / 'tools/wildlife/raw'
             model.parts.pop('cargo')

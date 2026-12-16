@@ -33,9 +33,21 @@ const MONKEYS := {
 		"intro": "雷珠在相邻动物间跳跃，连续命中。",
 		"level": 5, "detail": "跃距 1.8 格 · 连锁 3 → 4"},
 	"king": {"name": "金箍猴王", "cost": 220, "upgrade": 140, "interval": 1.50, "range": 2.4,
-		"intro": "挥舞金箍棒，横扫范围内所有动物。",
-		"level": 6, "detail": "全范围 6 → 9 点 · 限建 1 座"},
+		"intro": "每1.5秒投棒，旋转2.4秒打击途经的怪物。",
+		"level": 6, "detail": "每0.4秒造成3→4点伤害"},
 }
+
+# Campaign only. Each route has a different length and different tower coverage.
+# HP at wave endpoints, time between spawns, movement multiplier and late cargo bonus.
+const PRESSURE := [
+	{"first": 1.75, "last": 5.85, "interval": 1.08, "pace": 1.04, "escape": .03},
+	{"first": 2.05, "last": 6.85, "interval": .96, "pace": 1.05, "escape": .06},
+	{"first": 1.90, "last": 6.45, "interval": .90, "pace": 1.06, "escape": .09},
+	{"first": 1.60, "last": 7.25, "interval": .88, "pace": 1.06, "escape": .12},
+	{"first": 1.65, "last": 7.45, "interval": .82, "pace": 1.06, "escape": .12},
+	{"first": 1.38, "last": 7.95, "interval": .80, "pace": 1.07, "escape": .12},
+]
+const FINAL_BEAR_HP := 220
 
 const LEVELS := [
 	{
@@ -57,7 +69,7 @@ const LEVELS := [
 	{
 		"name": "石门竹坡", "terrain": "石坡回折", "cash": 190, "interval": 1.20,
 		"route": [Vector2(60,363), Vector2(300,362), Vector2(398,320), Vector2(425,255),
-			Vector2(335,220), Vector2(220,221), Vector2(208,153), Vector2(291,133),
+			Vector2(335,242), Vector2(220,242), Vector2(208,153), Vector2(291,133),
 			Vector2(552,153), Vector2(715,207), Vector2(909,221)],
 		"slots": [Vector2(165,224), Vector2(343,208), Vector2(349,307), Vector2(507,305),
 			Vector2(609,434), Vector2(754,304), Vector2(836,173)],
@@ -65,6 +77,17 @@ const LEVELS := [
 	},
 	LateLevels.BRIDGE, LateLevels.MIST, LateLevels.MOON,
 ]
+
+
+static func campaign_stats(id: int, wave: int, kind: String) -> Dictionary:
+	var stats: Dictionary = ENEMIES[kind].duplicate()
+	var pressure: Dictionary = PRESSURE[id - 1]
+	var progress := float(wave) / maxi(1, LEVELS[id - 1].waves.size() - 1)
+	var strength := lerpf(pressure.first, pressure.last, progress)
+	stats.hp = FINAL_BEAR_HP if kind == "bear" else roundi(stats.hp * strength)
+	stats.speed *= pressure.pace
+	stats.loaded *= pressure.pace * lerpf(1.0, 1.0 + pressure.escape, progress)
+	return stats
 
 
 static func wave_order(counts: Array) -> Array[String]:

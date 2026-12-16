@@ -115,6 +115,8 @@ func _choose(kind: StringName) -> void:
 	_name.text = Data.MONKEYS[slot].name
 	_intro.text = Data.MONKEYS[slot].intro
 	_stats.text = Data.MONKEYS[slot].detail
+	if slot == &"king":
+		_stats.text += " · 半径 1 → 1.25 格"
 	var available: Dictionary = Looks.SLOTS[slot].items
 	var options := [&""] + available.keys()
 	for i in _items.size():

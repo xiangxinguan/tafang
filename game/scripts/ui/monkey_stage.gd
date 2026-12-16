@@ -69,6 +69,8 @@ func _update_view() -> void:
 		return
 	var span := 3.30 if kind == "king" else 3.02
 	var center := Vector3.UP * ((1.18 if kind == "king" else 1.04) + (minf(zoom, 2.0) - 1.0) * .41)
+	if _action and kind == "king":
+		center.x += .80
 	var face: Vector3 = FACE[kind][int(upgraded)]
 	center = center.lerp(face.rotated(Vector3.UP, yaw), smoothstep(1.7, 3.5, zoom))
 	camera.size = span / zoom
@@ -106,10 +108,13 @@ func demonstrate() -> void:
 	_trails.scale = Vector2.ONE * (1.15 if kind == "king" else 1.55)
 	var target := Shots.Animal.new("mouse", Vector2(42, 15))
 	var targets: Array[Shots.Animal] = [target]
-	_shots.play(kind, Vector2.ZERO, {"target":target, "targets":targets, "radius":174.0 if kind == "king" else 45.0}, 0, 0.0)
+	_shots.play(kind, Vector2.ZERO, {"target":target, "targets":targets, "radius":112.0 if kind == "king" else 45.0}, 0, 0.0)
 	_action = _shots.flights[0]
 	_action.enhanced = upgraded
 	_action.showcase = true
+	if kind == "king":
+		pitch = .36
+		_update_view()
 	set_process(true)
 
 
@@ -128,7 +133,7 @@ func _process(delta: float) -> void:
 		_update_view()
 	if not _action:
 		return
-	_clock += delta * .48
+	_clock += delta * (1.0 if kind == "king" else .48)
 	_shots.advance(_clock)
 	var moving := figure.perform(_action, _clock)
 	_shots.sync(view, _ground, _project, _clock)

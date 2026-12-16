@@ -104,11 +104,25 @@ func _draw_tiles() -> void:
 func _draw() -> void:
 	for tower: Dictionary in battle.towers.values():
 		_plinth(tower.position + Cast.FEET, tower.upgraded)
+	for staff in battle.staves:
+		if staff.age >= 0:
+			var fade := 1.0 - smoothstep(staff.SPIN - .2, staff.SPIN, staff.age)
+			var pulse := 1.0 - fmod(staff.age, staff.PERIOD) / staff.PERIOD
+			draw_circle(staff.center, staff.radius, Color("#ffc54d", (.04 + pulse*.06)*fade), true, -1, true)
+			draw_arc(staff.center, staff.radius, 0, TAU, 56, Color("#ffde88", .47*fade), 1.4, true)
 	for animal in battle.animals:
 		var pos := cast_layer.visual_position(animal)
-		_shadow(pos, 27.0 if animal.kind == "bear" else 15.0)
+		var radius := 32.0 if animal.kind == "bear" else 21.0
+		_shadow(pos, radius)
 		if animal.command_left > 0 and not battle.over:
-			_frost(pos, 33.0 if animal.kind == "bear" else 21.0)
+			_frost(pos, radius + 4.0)
+		draw_set_transform(pos, 0, Vector2(1, .45))
+		if animal.slow_left > 0:
+			draw_arc(Vector2.ZERO, radius, 0, TAU, 30, Color("#aff18d"), 2, true)
+		if animal.command_left > 0 and not battle.over:
+			draw_arc(Vector2.ZERO, radius + 4, 0, TAU * animal.command_left / Tactics.COMMAND_SECONDS,
+				30, Color("#96eaff"), 3, true)
+		draw_set_transform(Vector2.ZERO)
 	if building and hovering:
 		var at := Ground.center(pointer)
 		var valid := affordable and battle.space_free(pointer)
@@ -165,17 +179,16 @@ func _range(at: Vector2, reach: float) -> void:
 func _draw_indicators() -> void:
 	for animal in battle.animals:
 		var pos := cast_layer.visual_position(animal)
-		if animal.slow_left > 0:
-			indicators.draw_arc(pos, 19, 0, TAU, 30, Color("#aff18d"), 2, true)
-		if animal.command_left > 0 and not battle.over:
-			indicators.draw_arc(pos, 24, 0, TAU * animal.command_left / Tactics.COMMAND_SECONDS,
-				30, Color("#96eaff"), 2.5, true)
 		if animal.carrying > 0:
-			var large := animal.kind == "bear"
-			for i in animal.carrying:
-				var shift := (i - (animal.carrying - 1) * .5) * (13.0 if large else 10.0)
-				Art.icon(indicators, "banana", pos + Vector2(shift, (-62 if large else -37) - i * 4
-					+ sin(fx.clock * 8.0 + i) * 3), 14.0 if large else 11.0)
+			var top := float(Cast.Beast.GAIT[animal.kind][0]) * Cast.PIXELS * cos(Cast.TILT) + 10.0
+			var label := pos - Vector2(6 if animal.carrying > 1 else 0, top)
+			Art.icon(indicators, "banana", label, 14.0)
+			if animal.carrying > 1:
+				var font := ThemeDB.fallback_font
+				var count := str(animal.carrying)
+				var at := label + Vector2(8, 5)
+				indicators.draw_string_outline(font, at, count, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color("#452615"))
+				indicators.draw_string(font, at, count, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#fff2a0"))
 		var health := float(animal.health) / float(animal.stats.hp)
 		indicators.draw_rect(Rect2(pos + Vector2(-13, 12), Vector2(26, 4)), Color("#473928"))
 		indicators.draw_rect(Rect2(pos + Vector2(-12, 13), Vector2(24 * health, 2)), Color("#ffe69a"))
