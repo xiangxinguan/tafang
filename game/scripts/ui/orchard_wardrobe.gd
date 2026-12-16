@@ -9,11 +9,17 @@ const Save := preload("res://scripts/save/campaign_save.gd")
 const Scores := preload("res://scripts/save/rule_scores.gd")
 const Detail := preload("res://scripts/ui/ornament_detail.gd")
 const Preview := preload("res://scripts/ui/warehouse_preview.gd")
+const Stage := preload("res://scripts/ui/monkey_stage.gd")
+const Accessory := preload("res://scripts/ui/monkey_accessory.gd")
 const Prep := preload("res://data/orchard_prep.gd")
 
 var save: Save
 var rules: Scores
 var preview: Preview
+var stage: Stage
+var _viewer_tools := Control.new()
+var _lights: Array[Button] = []
+var _forms: Array[Button] = []
 var _detail := Detail.new()
 var _slots := Control.new()
 var _heading: Label
@@ -58,11 +64,44 @@ func _ready() -> void:
 	_bundle.pressed.connect(_apply_bundle)
 	_moon = Style.button(self, "月夜整套 · 18 星", Rect2(298, 373, 278, 45))
 	_moon.pressed.connect(_equip_moon)
+	_build_tools()
+
+
+func _build_tools() -> void:
+	_viewer_tools.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_viewer_tools)
+	for i in 2:
+		var form := Style.button(_viewer_tools, ["基础形态", "升级形态"][i], Rect2(298 + i * 144, 310, 134, 55))
+		form.pressed.connect(_try_form.bind(i == 1))
+		_forms.append(form)
+	var reset := Style.button(_viewer_tools, "视角复位", Rect2(24, 370, 255, 44))
+	reset.pressed.connect(func() -> void: stage.reset_view())
+	for i in 2:
+		var light := Style.button(_viewer_tools, ["昼", "夜"][i], Rect2(298 + i * 144, 370, 134, 44))
+		light.pressed.connect(preview.set_night.bind(i == 1))
+		_lights.append(light)
+	preview.night_changed.connect(_light)
+	_light(false)
+
+
+func _light(night: bool) -> void:
+	_lights[0].self_modulate = Color.WHITE if night else Color("#d1eda1")
+	_lights[1].self_modulate = Color("#a9bee9") if night else Color.WHITE
+
+
+func _try_form(upgraded: bool) -> void:
+	for i in 2:
+		_forms[i].self_modulate = Color("#d3e6a1") if i == int(upgraded) else Color.WHITE
+	var item := _candidate()
+	stage.home_yaw = .30 if item in [&"king_plume", &"dart_feather", &"dart_knot"] else -.33
+	stage.show_figure(_slot, upgraded, item, Cosmetics.tone(save.appearance, _slot))
+	stage.reset_view()
 
 
 func show_category(monkeys: bool) -> void:
 	_monkeys = monkeys
-	_heading.text = "选择猴塔，再预览或购买配件" if monkeys else "选择仓库部位，再预览或购买装饰"
+	_viewer_tools.visible = monkeys
+	_heading.text = "拖动旋转 · 滚轮或双指缩放 · 配件随猴塔进关" if monkeys else "选择仓库部位，再预览或购买装饰"
 	for child in _slots.get_children():
 		_slots.remove_child(child)
 		child.queue_free()
@@ -155,7 +194,8 @@ func _describe(animate: bool) -> void:
 	_bundle.disabled = bundle > save.wallet.balance
 	_moon.disabled = not save.owns(&"campaign_badge")
 	if _monkeys:
-		_detail.display_mesh(preview.show_monkey(_slot, item, Cosmetics.tone(look, _slot)))
+		_detail.display_mesh(Accessory.mesh_for(item) if item != &"" else null)
+		_try_form(stage.upgraded)
 	else:
 		_detail.display_trim(_slot, item)
 		look[_slot] = item

@@ -26,11 +26,15 @@ const MOUNTS := {
 static var _meshes := {}
 
 
-static func attach(actor: Node3D, item: StringName, upgraded := false) -> void:
+static func mesh_for(item: StringName) -> Mesh:
 	if not _meshes.has(item):
 		_meshes[item] = Weave.new().sculpt(item) if item in CLOTH else Finery.new().sculpt(item)
+	return _meshes[item]
+
+
+static func attach(actor: Node3D, item: StringName, upgraded := false) -> void:
 	var accessory := MeshInstance3D.new()
-	accessory.mesh = _meshes[item]
+	accessory.mesh = mesh_for(item)
 	accessory.name = "OrchardAccessory"
 	accessory.set_meta(&"item", item)
 	actor.add_child(accessory)

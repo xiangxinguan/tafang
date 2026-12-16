@@ -3,7 +3,6 @@ extends SceneTree
 const Main := preload("res://scenes/main.tscn")
 const Items := preload("res://data/orchard_cosmetics.gd")
 const Piece := preload("res://scripts/ui/warehouse_piece.gd")
-const Gear := preload("res://scripts/ui/monkey_accessory.gd")
 
 var app: Control
 var proof := ""
@@ -93,27 +92,85 @@ func fittings() -> void:
 	click("昼")
 
 
+func check_frame(slot: StringName, improved: bool, item: StringName) -> void:
+	var stage = app.current._wardrobe.stage
+	while not stage.figure:
+		await process_frame
+	var suffix := "_upgraded" if improved else ""
+	var path := "res://assets/models/gallery/%s%s.glb" % [slot, suffix]
+	check(stage.figure._model.scene_file_path == path, path)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var image: Image = stage.view.get_texture().get_image()
+	var rect := image.get_used_rect()
+	check(rect.has_area() and rect.position.x > 0 and rect.position.y > 0 and
+		rect.end.x < image.get_width() and rect.end.y < image.get_height(),
+		"full body %s%s %s %s" % [slot, suffix, item, rect])
+	var gear: MeshInstance3D = stage.figure.root.get_node("OrchardAccessory")
+	check(gear.mesh.get_surface_count() == 1 and gear.get_meta("item") == item, item)
+	check(app.current._wardrobe._detail._sample.mesh == gear.mesh, "detail " + item)
+
+
+func check_controls() -> void:
+	var stage = app.current._wardrobe.stage
+	var pos: Vector2 = stage.get_global_rect().get_center()
+	var event := InputEventMouseButton.new()
+	event.position = pos
+	event.button_index = MOUSE_BUTTON_WHEEL_UP
+	event.pressed = true
+	root.push_input(event, true)
+	event.pressed = false
+	root.push_input(event, true)
+	check(stage.zoom > 1, "zoom")
+	var yaw: float = stage.yaw
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = true
+	root.push_input(event, true)
+	var drag := InputEventMouseMotion.new()
+	drag.relative = Vector2(30, 0)
+	drag.position = pos + drag.relative
+	root.push_input(drag, true)
+	event.pressed = false
+	root.push_input(event, true)
+	check(stage.yaw != yaw, "drag")
+	click("视角复位")
+	check(stage.zoom == 1 and is_equal_approx(stage.yaw, yaw), "reset")
+	click("夜")
+	check(app.current._scenery.self_modulate != Color.WHITE, "night")
+	click("昼")
+	check(app.current._scenery.self_modulate == Color.WHITE, "day")
+
+
 func monkeys() -> void:
 	click("猴塔装饰")
+	var stage = app.current._wardrobe.stage
 	for slot in Items.MONKEY_SLOTS:
 		click(Items.SLOTS[slot].name)
-		for item in Items.SLOTS[slot].items:
-			select_item(item)
-			var actor: Node3D = app.current.preview._monkey
-			var gear := actor.get_node("OrchardAccessory") as MeshInstance3D
-			check(gear.mesh.get_surface_count() == 1 and gear.get_meta("item") == item, item)
-			check(app.current._wardrobe._detail._sample.mesh == gear.mesh, "detail " + item)
-			var duplicate := Node3D.new()
-			Gear.attach(duplicate, item, true)
-			var other := duplicate.get_node("OrchardAccessory") as MeshInstance3D
-			check(gear.mesh == other.mesh and other.position != gear.position, "shared mesh " + item)
-			duplicate.free()
-			await process_frame
-			if item in [&"dart_scarf",&"king_plume",&"net_belt",&"drum_ring"]:
-				await capture(item)
+		var mounts := {}
+		for improved in [false, true]:
+			if stage.upgraded != improved:
+				click("升级形态" if improved else "基础形态")
+			for item in Items.SLOTS[slot].items:
+				select_item(item)
+				await check_frame(slot, improved, item)
+				var gear: MeshInstance3D = stage.figure.root.get_node("OrchardAccessory")
+				if improved:
+					check(gear.mesh == mounts[item][0] and gear.position != mounts[item][1], "mount " + item)
+					if item == &"king_plume":
+						await capture("king-upgraded")
+				else:
+					mounts[item] = [gear.mesh, gear.position]
+					if item in [&"dart_scarf",&"coco_badge",&"king_plume",&"net_belt",&"drum_ring",&"bow_pin"]:
+						await capture(item)
 	select_item(&"king_plume")
+	check_controls()
 	click("BuyOrEquip")
 	check(app.save.appearance.king == &"king_plume", "purchase")
+	click("功能模块")
+	check(app.current.preview.visible and stage.is_queued_for_deletion(), "return to warehouse")
+	await process_frame
+	await process_frame
+	check(not is_instance_valid(stage), "release fitting stage")
 
 
 func run() -> void:

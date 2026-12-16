@@ -7,6 +7,8 @@ const Cosmetics := preload("res://data/orchard_cosmetics.gd")
 const Save := preload("res://scripts/save/campaign_save.gd")
 const Style := preload("res://scripts/ui/orchard_style.gd")
 const Preview := preload("res://scripts/ui/warehouse_preview.gd")
+const Stage := preload("res://scripts/ui/monkey_stage.gd")
+const Air := preload("res://scripts/ui/garden_air.gd")
 const Medal := preload("res://scripts/ui/campaign_medal.gd")
 const Scores := preload("res://scripts/save/rule_scores.gd")
 const Wardrobe := preload("res://scripts/ui/orchard_wardrobe.gd")
@@ -19,6 +21,8 @@ var _wardrobe := Wardrobe.new()
 var _module_panel: Panel
 var _warehouse_card: Panel
 var _monkey_card: Panel
+var _scenery: TextureRect
+var _loading: Label
 var _tabs: Array[Button] = []
 var _gold: Button
 var _capacity: Label
@@ -39,6 +43,9 @@ func _ready() -> void:
 	preview.tier = save.warehouse_tier
 	add_child(preview)
 	_build_upgrade()
+	_build_fitting()
+	preview.night_changed.connect(func(night: bool) -> void:
+		_scenery.self_modulate = Color("#667eb3") if night else Color.WHITE)
 	_show_rewards()
 	for i in 3:
 		var tab := Style.button(self, ["蕉仓装饰", "猴塔装饰", "功能模块"][i],
@@ -64,9 +71,35 @@ func _build_upgrade() -> void:
 	_strengthen = Style.button(_warehouse_card, "", Rect2(249, 11, 209, 52), "green")
 	_strengthen.name = "Strengthen"
 	_strengthen.pressed.connect(_strengthen_warehouse)
-	_monkey_card = Style.box(self, Rect2(86, 438, 474, 75), Style.PAPER, 12, Style.EDGE)
-	Style.label(_monkey_card, "配件随猴塔进关", Vector2(18, 8), 21, Style.INK)
-	Style.label(_monkey_card, "每种猴塔可分别装备一件配件", Vector2(18, 40), 16, Style.INK)
+
+
+func _build_fitting() -> void:
+	_monkey_card = Style.box(self, Rect2(86, 146, 474, 367), Style.EDGE, 11)
+	_scenery = TextureRect.new()
+	_scenery.texture = Air.VALLEY
+	_scenery.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_scenery.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_scenery.position = Vector2(6, 6)
+	_scenery.size = _monkey_card.size - Vector2(12, 12)
+	_monkey_card.add_child(_scenery)
+	_loading = Style.label(_monkey_card, "正在加载高清模型…", Vector2(0, 165), 21, Color("#174438"))
+	_loading.size.x = _monkey_card.size.x
+	_loading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+func _show_fitting(enabled: bool) -> void:
+	preview.visible = not enabled
+	_warehouse_card.visible = not enabled
+	_monkey_card.visible = enabled
+	if enabled and not _wardrobe.stage:
+		var stage := Stage.new()
+		stage.size = _scenery.size
+		stage.loading_changed.connect(func(busy: bool) -> void: _loading.visible = busy)
+		_scenery.add_child(stage)
+		_wardrobe.stage = stage
+	elif not enabled and _wardrobe.stage:
+		_wardrobe.stage.queue_free()
+		_wardrobe.stage = null
 
 
 func _show_rewards() -> void:
@@ -142,8 +175,7 @@ func _refresh_balance() -> void:
 func _show_tab(index: int) -> void:
 	_wardrobe.get_parent().visible = index != 2
 	_module_panel.visible = index == 2
-	_warehouse_card.visible = index != 1
-	_monkey_card.visible = index == 1
+	_show_fitting(index == 1)
 	for i in _tabs.size():
 		_tabs[i].self_modulate = Color("#d3e6a1") if i == index else Color.WHITE
 	if index == 2:

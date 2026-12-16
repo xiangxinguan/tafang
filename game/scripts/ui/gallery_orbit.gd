@@ -10,7 +10,8 @@ var _models := GalleryModel.new()
 var view := SubViewport.new()
 var camera: Camera3D
 var kind := ""
-var yaw := -.33
+var home_yaw := -.33
+var yaw := home_yaw
 var pitch := .18
 var zoom := 1.0
 var rotating := false
@@ -53,7 +54,7 @@ func set_spinning(enabled: bool) -> void:
 
 func reset_view() -> void:
 	set_spinning(false)
-	yaw = -.33
+	yaw = home_yaw
 	pitch = .18
 	zoom = 1.0
 	_update_view()
